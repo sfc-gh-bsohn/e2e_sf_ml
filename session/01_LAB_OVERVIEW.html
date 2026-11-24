@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="snowflake-source" content="cortex-agent-authored" />
+  <title>Part 1 랩 개요 · End-to-End ML 워크플로</title>
+  <script type="application/json" id="snowflake-report-metadata">
+  {
+    "generated": "2026-11-06",
+    "intent": "Part 1 lab overview motion graphic: ML workflow flow and execution environments",
+    "dataSources": [{ "type": "file", "path": "partner_lab/01_LAB_OVERVIEW.md", "section": "1. 한 장 요약, 3. 어디서 실행되나요?, 4. 단계별 흐름" }],
+    "sections": [
+      { "id": "stage", "title": "End-to-End ML 워크플로",
+        "dataSources": [{ "type": "file", "path": "partner_lab/01_LAB_OVERVIEW.md" }],
+        "producerNotes": "Scene A = flow cards (steps 0-10), scene B = execution environments (steps 11-15), scene C = Container Runtime layers + Runtime 3.0 (steps 16-21), step 22 = summary. Runtime 3.0 facts from docs.snowflake.com/en/developer-guide/container-runtime/release-notes (2026-10-27). Captions live in STEPS_DEFAULT / #steps-data. Edit the source md first, then mirror changes here." }
+    ]
+  }
+  </script>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --sf-blue: #29B5E8; --sf-mid: #11567F; --sf-navy: #003545; --sf-sky: #71D3DC;
+      --bg: light-dark(#F7FAFC, #0B1E26);
+      --panel: light-dark(#FFFFFF, #10303D);
+      --text: light-dark(#0F2A36, #E6F3F8);
+      --muted: light-dark(#5B7280, #9CB8C4);
+      --line: light-dark(#D3E3EA, #22495A);
+      --soft: light-dark(#EEF6FA, #0F3442);
+      --lit: light-dark(#E3F5FC, #14465A);
+      --accent: var(--sf-blue);
+      --t: 600ms;
+    }
+    html:fullscreen { --vw: 11.8px; --vh: 8px; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+      background: var(--bg); color: var(--text);
+      display: flex; flex-direction: column; align-items: center;
+    }
+    .wrap {
+      width: 100%; max-width: 1180px; padding: clamp(16px, calc(3 * var(--vw, 1vw)), 32px);
+      display: flex; flex-direction: column; gap: clamp(14px, calc(2 * var(--vw, 1vw)), 22px);
+    }
+    header h1 { margin: 0; font-size: clamp(26px, calc(3.8 * var(--vw, 1vw)), 44px); font-weight: 750; letter-spacing: -0.01em; }
+    header h1 span { color: var(--accent); }
+    header p { margin: 6px 0 0; color: var(--muted); font-size: clamp(15px, calc(1.9 * var(--vw, 1vw)), 21px); }
+    code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+    .stage { position: relative; display: grid; }
+    .scene { grid-area: 1 / 1; opacity: 0; visibility: hidden; transition: opacity var(--t) ease, visibility var(--t); position: relative; z-index: 1; }
+    .scene.on { opacity: 1; visibility: visible; }
+    svg.fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; z-index: 2; }
+    svg.fx text { font-size: 13px; font-weight: 600; fill: light-dark(#11567F, #71D3DC); paint-order: stroke; stroke: var(--bg); stroke-width: 5px; }
+    .ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+    /* ===== Scene A: flow cards (U shape) ===== */
+    .flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+      column-gap: clamp(18px, calc(3 * var(--vw, 1vw)), 40px); row-gap: clamp(28px, calc(4.2 * var(--vw, 1vw)), 52px); }
+    .card {
+      position: relative; z-index: 1;
+      background: var(--panel); border: 1.5px solid var(--line); border-radius: 14px;
+      padding: clamp(10px, calc(1.4 * var(--vw, 1vw)), 16px);
+      opacity: 0.28; transition: opacity var(--t) ease, border-color var(--t) ease, box-shadow var(--t) ease;
+    }
+    .card.show { opacity: 1; }
+    .card.active { border-color: var(--accent); box-shadow: 0 6px 22px light-dark(rgba(41,181,232,0.22), rgba(41,181,232,0.18)); }
+    .card .no { font-weight: 800; color: var(--accent); font-size: clamp(14px, calc(1.6 * var(--vw, 1vw)), 18px); }
+    .card .nm { font-weight: 750; font-size: clamp(15px, calc(1.8 * var(--vw, 1vw)), 20px); margin-top: 2px; }
+    .card .ft { font-size: clamp(13px, calc(1.35 * var(--vw, 1vw)), 15.5px); color: var(--muted); line-height: 1.35; margin-top: 4px; min-height: 2.7em; }
+    .badge { display: inline-block; margin-top: 8px; font-size: clamp(11.5px, calc(1.1 * var(--vw, 1vw)), 13px); font-weight: 650;
+      padding: 2px 9px; border-radius: 999px; color: #fff; background: var(--sf-mid); white-space: nowrap; }
+    .badge.ctr { background: var(--sf-blue); }
+    .badge.meta { background: var(--sf-navy); }
+    .card.next { border-style: dashed; }
+    #c1 { grid-column: 1; grid-row: 1; } #c2 { grid-column: 2; grid-row: 1; } #c3 { grid-column: 3; grid-row: 1; }
+    #c4 { grid-column: 4; grid-row: 1; } #c5 { grid-column: 5; grid-row: 1; } #c6 { grid-column: 5; grid-row: 2; }
+    #c7 { grid-column: 4; grid-row: 2; } #c8 { grid-column: 3; grid-row: 2; } #c9 { grid-column: 2; grid-row: 2; }
+    #c10 { grid-column: 1; grid-row: 2; }
+    .lineage {
+      margin-top: clamp(16px, calc(2.4 * var(--vw, 1vw)), 28px);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: clamp(6px, calc(1 * var(--vw, 1vw)), 12px);
+      border: 1.5px dashed var(--line); border-radius: 12px; padding: 10px 14px;
+      opacity: 0.28; transition: opacity var(--t) ease, border-color var(--t) ease;
+    }
+    .lineage.show { opacity: 1; border-color: var(--accent); }
+    .lineage .lt { font-weight: 750; color: light-dark(var(--sf-mid), var(--sf-sky)); font-size: clamp(14px, calc(1.6 * var(--vw, 1vw)), 18px); white-space: nowrap; }
+    .lineage .chip { font-size: clamp(12.5px, calc(1.3 * var(--vw, 1vw)), 15px); background: var(--soft); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+    .lineage .ar { color: var(--muted); }
+
+    /* ===== Scene B: execution environments ===== */
+    .zones { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr); gap: clamp(18px, calc(3 * var(--vw, 1vw)), 40px); height: 100%; }
+    .zone {
+      background: var(--soft); border: 1.5px solid var(--line); border-radius: 16px;
+      padding: clamp(12px, calc(1.6 * var(--vw, 1vw)), 18px);
+      opacity: 0.3; transition: opacity var(--t) ease, border-color var(--t) ease, box-shadow var(--t) ease;
+    }
+    .zone.show { opacity: 1; }
+    .zone.active { border-color: var(--accent); box-shadow: 0 6px 22px light-dark(rgba(41,181,232,0.20), rgba(41,181,232,0.16)); }
+    .zh { font-weight: 800; font-size: clamp(16px, calc(2 * var(--vw, 1vw)), 22px); }
+    .zs { color: var(--muted); font-size: clamp(12.5px, calc(1.3 * var(--vw, 1vw)), 15px); margin-top: 2px; }
+    .item {
+      position: relative; z-index: 1;
+      background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+      padding: 8px 11px; margin-top: 9px;
+      font-size: clamp(13.5px, calc(1.45 * var(--vw, 1vw)), 16.5px);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      transition: border-color var(--t) ease, background var(--t) ease;
+    }
+    .item.lit { border-color: var(--accent); background: var(--lit); }
+    .item.big { padding: 12px 11px; font-weight: 650; }
+    .sublabel { margin-top: 14px; font-size: clamp(12.5px, calc(1.3 * var(--vw, 1vw)), 15px); font-weight: 700; color: var(--muted); }
+    .nodes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 6px; }
+    .node {
+      text-align: center; font-size: clamp(12px, calc(1.2 * var(--vw, 1vw)), 14px); font-weight: 650;
+      padding: 7px 2px; border-radius: 8px; border: 1px dashed var(--line); background: var(--panel);
+      opacity: 0.4; transition: opacity var(--t) ease, border-color var(--t) ease, background var(--t) ease;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .node.on { opacity: 1; border-style: solid; border-color: var(--accent); background: var(--lit); }
+    .cost { margin-top: 12px; font-size: clamp(12px, calc(1.2 * var(--vw, 1vw)), 14px); color: var(--muted); }
+
+    /* ===== Scene C: Container Runtime layers ===== */
+    .rt { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); gap: clamp(18px, calc(3 * var(--vw, 1vw)), 40px); height: 100%; }
+    .stack { display: flex; flex-direction: column; gap: 7px; }
+    .layer {
+      position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 9.5em) minmax(0, 1fr); align-items: center; gap: 10px;
+      background: var(--panel); border: 1.5px solid var(--line); border-radius: 12px; padding: 8px 12px;
+      opacity: 0.25; transition: opacity var(--t) ease, border-color var(--t) ease, box-shadow var(--t) ease, background var(--t) ease;
+    }
+    .layer.show { opacity: 1; }
+    .layer.active { border-color: var(--accent); background: var(--lit); box-shadow: 0 6px 18px light-dark(rgba(41,181,232,0.18), rgba(41,181,232,0.14)); }
+    .layer .lh { font-weight: 750; font-size: clamp(13.5px, calc(1.45 * var(--vw, 1vw)), 16.5px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .layer .lh small { display: block; font-weight: 600; color: var(--muted); font-size: 0.78em; }
+    .chips { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
+    .chip2 { font-size: clamp(11.5px, calc(1.15 * var(--vw, 1vw)), 13.5px); background: var(--soft); border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+    .chip2.gpu { border-style: dashed; }
+    .layer.pool { background: light-dark(#E8EEF1, #0D2833); }
+    .layer.pool.active { background: var(--lit); }
+    .r3 {
+      position: relative; z-index: 1; background: var(--panel); border: 1.5px solid var(--line); border-radius: 16px;
+      padding: clamp(12px, calc(1.6 * var(--vw, 1vw)), 18px); display: flex; flex-direction: column; gap: 8px;
+      opacity: 0.25; transition: opacity var(--t) ease, border-color var(--t) ease, box-shadow var(--t) ease;
+    }
+    .r3.show { opacity: 1; }
+    .r3.active { border-color: var(--accent); box-shadow: 0 6px 22px light-dark(rgba(41,181,232,0.20), rgba(41,181,232,0.16)); }
+    .r3 .rh { display: flex; align-items: baseline; gap: 8px; }
+    .r3 .rh b { font-size: clamp(17px, calc(2.1 * var(--vw, 1vw)), 23px); }
+    .r3 .rh span { font-size: clamp(12px, calc(1.2 * var(--vw, 1vw)), 14px); color: var(--muted); white-space: nowrap; }
+    .r3 ul { margin: 0; padding-left: 1.1em; font-size: clamp(12.5px, calc(1.3 * var(--vw, 1vw)), 15px); line-height: 1.45; }
+    .r3 li { margin: 2px 0; }
+    .life { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; margin-top: 2px; }
+    .life div { text-align: center; font-size: clamp(11px, calc(1.1 * var(--vw, 1vw)), 13px); font-weight: 650; padding: 5px 2px; border-radius: 7px;
+      background: var(--soft); border: 1px solid var(--line); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .life div.cur { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .life div.stb { background: var(--sf-mid); border-color: var(--sf-mid); color: #fff; }
+    .life-note { font-size: clamp(11.5px, calc(1.15 * var(--vw, 1vw)), 13.5px); color: var(--muted); line-height: 1.4; }
+    .pick { margin-top: auto; background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px;
+      font-size: clamp(12px, calc(1.2 * var(--vw, 1vw)), 14px); line-height: 1.45; }
+    .pick b { display: block; color: light-dark(var(--sf-mid), var(--sf-sky)); }
+
+    .packet {
+      position: absolute; left: 0; top: 0; z-index: 3; pointer-events: none;
+      font-size: 12.5px; font-weight: 650; white-space: nowrap; color: #fff; background: var(--accent);
+      padding: 3px 10px; border-radius: 999px; box-shadow: 0 2px 8px rgba(0,0,0,0.14);
+    }
+    .packet.dark { background: var(--sf-mid); }
+
+    .caption {
+      min-height: calc(3em + 24px); background: var(--panel); border-left: 4px solid var(--accent); border-radius: 10px;
+      padding: 12px 16px; font-size: clamp(15px, calc(1.8 * var(--vw, 1vw)), 20px); line-height: 1.5;
+    }
+    .caption .k { font-weight: 750; color: light-dark(var(--sf-mid), var(--sf-sky)); margin-right: 8px; }
+    .caption.fade { animation: fadeIn 450ms ease; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    .foot { display: grid; }
+    .foot > .caption, .foot > .summary { grid-area: 1 / 1; }
+    .caption { transition: opacity var(--t) ease, visibility var(--t); }
+    .caption.gone { opacity: 0; visibility: hidden; }
+    .summary {
+      display: grid; align-content: center; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px;
+      opacity: 0; visibility: hidden; transition: opacity var(--t) ease;
+    }
+    .summary.show { opacity: 1; visibility: visible; }
+    .summary div { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+      font-size: clamp(13px, calc(1.4 * var(--vw, 1vw)), 15.5px); line-height: 1.45; }
+    .summary b { display: block; color: light-dark(var(--sf-mid), var(--sf-sky)); margin-bottom: 2px; }
+
+    .controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .controls.hidden { display: none; }
+    .controls button {
+      font: inherit; font-size: 14px; cursor: pointer;
+      border: 1px solid var(--line); background: var(--panel); color: var(--text);
+      border-radius: 8px; padding: 6px 12px; flex: none;
+    }
+    .controls button:hover { border-color: var(--accent); }
+    .controls button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .controls button.on { background: var(--sf-navy); border-color: var(--sf-navy); color: #fff; }
+    .dots { display: flex; gap: 6px; margin-left: auto; }
+    .dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--line); transition: background 300ms; flex: none; }
+    .dots span.on { background: var(--accent); }
+    .hint { font-size: 12px; color: var(--muted); }
+    .toast {
+      position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
+      background: var(--panel); color: var(--muted); border: 1px solid var(--line);
+      border-radius: 999px; padding: 6px 14px; font-size: 12.5px;
+      opacity: 0; pointer-events: none; transition: opacity 300ms ease; z-index: 10;
+    }
+    .toast.show { opacity: 1; }
+    body.editing [contenteditable="true"] { outline: 1px dashed var(--sf-blue); outline-offset: 2px; cursor: text; }
+    body.editing [contenteditable="true"]:focus { outline: 2px solid var(--sf-blue); background: light-dark(rgba(41,181,232,.08), rgba(41,181,232,.14)); }
+
+    /* ===== Fullscreen: scale the whole design to fit (no reflow) ===== */
+    html:fullscreen, html:fullscreen body { background: var(--bg); }
+    html:fullscreen body { display: block; overflow: hidden; height: 100vh; }
+    html:fullscreen .wrap {
+      position: absolute; left: 50%; top: 50%; width: 1320px; max-width: none;
+      transform: translate(-50%, -50%) scale(var(--fs, 1)); transform-origin: center center;
+    }
+
+    @media (max-width: 760px) {
+      .flow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .flow > .card { grid-column: auto !important; grid-row: auto !important; }
+      .lineage { flex-wrap: wrap; }
+      .zones, .summary, .rt { grid-template-columns: 1fr; }
+      .layer { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      :root { --t: 0ms; }
+      .caption.fade { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap" id="wrap">
+    <header>
+      <h1>Part 1 랩 개요 · <span>End-to-End ML 워크플로</span></h1>
+      <p>대출 신청 데이터로 피처 → 학습 → 등록 → 추론 → 모니터링까지, 그리고 각 작업이 실행되는 곳</p>
+    </header>
+
+    <section id="stage" class="stage" aria-label="End-to-End ML 워크플로">
+      <svg class="fx" id="fx" aria-hidden="true" data-gen></svg>
+
+      <!-- Scene A: flow -->
+      <div class="scene" id="sceneA">
+        <div class="flow">
+          <div class="card" id="c1"><div class="no">①</div><div class="nm">데이터</div><div class="ft">Snowpark DataFrame</div><span class="badge">웨어하우스</span></div>
+          <div class="card" id="c2"><div class="no">②</div><div class="nm">Feature Store</div><div class="ft">Entity · Feature View</div><span class="badge">웨어하우스</span></div>
+          <div class="card" id="c3"><div class="no">③</div><div class="nm">Dataset</div><div class="ft">point-in-time 학습 데이터</div><span class="badge">웨어하우스</span></div>
+          <div class="card" id="c4"><div class="no">④</div><div class="nm">학습</div><div class="ft">오픈소스 XGBoost</div><span class="badge ctr">컨테이너</span></div>
+          <div class="card" id="c5"><div class="no">⑤</div><div class="nm">Model Registry</div><div class="ft">버전 · 지표 · 태그</div><span class="badge meta">Registry</span></div>
+          <div class="card" id="c6"><div class="no">⑥</div><div class="nm">추론</div><div class="ft">mv.run() · MODEL()!PREDICT</div><span class="badge">웨어하우스</span></div>
+          <div class="card" id="c7"><div class="no">⑦</div><div class="nm">HPO · Experiments</div><div class="ft">병렬 튜닝 · 비교 · PROD 승격</div><span class="badge ctr">컨테이너</span></div>
+          <div class="card" id="c8"><div class="no">⑧</div><div class="nm">설명 가능성</div><div class="ft">SHAP 피처 기여도</div><span class="badge">웨어하우스</span></div>
+          <div class="card" id="c9"><div class="no">⑨</div><div class="nm">모니터링</div><div class="ft">Model Monitor · 드리프트</div><span class="badge">웨어하우스</span></div>
+          <div class="card next" id="c10"><div class="no">→</div><div class="nm">Part 2</div><div class="ft">이 과정을 자동으로 반복</div><span class="badge meta">Task Graph</span></div>
+        </div>
+        <div class="lineage" id="lineage">
+          <span class="lt">ML Lineage</span>
+          <span class="chip">원본 테이블</span><span class="ar">→</span>
+          <span class="chip">Feature View</span><span class="ar">→</span>
+          <span class="chip">Dataset</span><span class="ar">→</span>
+          <span class="chip">모델 버전</span><span class="ar">→</span>
+          <span class="chip">Model Monitor</span>
+        </div>
+      </div>
+
+      <!-- Scene B: execution environments -->
+      <div class="scene" id="sceneB">
+        <div class="zones">
+          <div class="zone" id="zN">
+            <div class="zh">노트북 · Container Runtime</div>
+            <div class="zs">컴퓨트 풀 E2E_ML_GPU_POOL 노드 위에서 실행</div>
+            <div class="item" id="nbPy">Python 셀 · 피처 로직 정의</div>
+            <div class="item" id="nbTrain">XGBoost 학습 · HPO (Tuner)</div>
+            <div class="item" id="nbSql">SQL 셀 · Snowpark 연산 ▶</div>
+            <div class="sublabel">Ray 클러스터 (선택: 분산 학습)</div>
+            <div class="nodes">
+              <div class="node on" id="nHead">HEAD</div>
+              <div class="node" id="nW1">워커 1</div>
+              <div class="node" id="nW2">워커 2</div>
+              <div class="node" id="nW3">워커 3</div>
+            </div>
+            <div class="cost">노트북 서비스가 RUNNING인 동안 과금</div>
+          </div>
+          <div class="zone" id="zW">
+            <div class="zh">웨어하우스 · E2E_ML_WH</div>
+            <div class="zs">SQL 엔진 · 쿼리가 실행될 때만 과금</div>
+            <div class="item" id="whSql">SQL · Snowpark 푸시다운</div>
+            <div class="item" id="whFv">Feature View 갱신</div>
+            <div class="item mono" id="whInf">MODEL()!PREDICT</div>
+            <div class="item" id="whMon">Model Monitor 집계</div>
+            <div class="item big" id="reg">Model Registry</div>
+          </div>
+          <div class="zone" id="zS">
+            <div class="zh">SPCS · 모델 서빙</div>
+            <div class="zs">Snowpark Container Services · 서비스가 떠 있는 동안 과금</div>
+            <div class="item big" id="img">Image Repository · 추론 이미지</div>
+            <div class="item big" id="svc">추론 서비스 · RUNNING</div>
+            <div class="item big" id="app">외부 앱 · <span class="mono">POST /predict</span></div>
+            <div class="cost">실습 후 DROP SERVICE로 삭제</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Scene C: Container Runtime in detail -->
+      <div class="scene" id="sceneC">
+        <div class="rt">
+          <div class="stack">
+            <div class="layer" id="L6"><div class="lh">내 코드<small>실행 단위</small></div>
+              <div class="chips"><span class="chip2">노트북</span><span class="chip2">ML Job</span><span class="chip2">Python 파일</span><span class="chip2">Code Bundle</span><span class="chip2">+ pip (Artifact Repo · EAI)</span></div></div>
+            <div class="layer" id="L5"><div class="lh">오픈소스 프레임워크<small>CPU / GPU 이미지</small></div>
+              <div class="chips"><span class="chip2">XGBoost 3.3</span><span class="chip2">LightGBM 4.7</span><span class="chip2">scikit-learn 1.9</span><span class="chip2">PyTorch 2.13</span><span class="chip2">transformers 5.17</span><span class="chip2">Ray 2.55</span><span class="chip2">pandas · polars 2.0</span><span class="chip2 gpu">GPU: CUDA 12.9 · cuDF · cuML</span></div></div>
+            <div class="layer" id="L4"><div class="lh">Snowflake 패키지<small>기본 설치</small></div>
+              <div class="chips"><span class="chip2">Snowpark 1.55</span><span class="chip2">Snowpark Connect 1.45</span><span class="chip2">Snowflake ML 2.5</span><span class="chip2">DataConnector · 분산 학습 · HPO</span></div></div>
+            <div class="layer" id="L3"><div class="lh">런타임 이미지<small>버전 관리</small></div>
+              <div class="chips"><span class="chip2">Ubuntu 24.04</span><span class="chip2">Python 3.12</span><span class="chip2">OpenJDK 17</span><span class="chip2">Jupyter 커널</span></div></div>
+            <div class="layer" id="L2"><div class="lh">SPCS<small>컨테이너 플랫폼</small></div>
+              <div class="chips"><span class="chip2">컨테이너 실행 · 스케줄링</span><span class="chip2">Snowflake 거버넌스 · 롤 권한</span></div></div>
+            <div class="layer pool" id="L1"><div class="lh">컴퓨트 풀<small>CPU · GPU VM 노드</small></div>
+              <div class="chips"><span class="chip2">E2E_ML_GPU_POOL</span><span class="chip2">노트북 1개 = 노드 1개</span><span class="chip2">MIN/MAX_NODES · 자동 중지</span></div></div>
+          </div>
+          <div class="r3" id="r3">
+            <div class="rh"><b>Runtime 3.0</b><span>2026-10-27 · Latest</span></div>
+            <ul>
+              <li>Ubuntu 24.04 · Python 3.12.15 · OpenJDK 17</li>
+              <li>snowflake-ml-python 1.54 → <b>2.5</b></li>
+              <li>polars 2.0 · pyiceberg 기본 탑재 (Iceberg 테이블, ADLS 포함)</li>
+              <li>CPU / GPU 이미지 별도 제공 (GPU: CUDA · RAPIDS)</li>
+            </ul>
+            <div class="life"><div class="cur">Latest</div><div class="stb">Stable 1년</div><div>지원 종료</div><div>사용 불가</div></div>
+            <div class="life-note">새 메이저가 나오면 이전 메이저의 마지막 마이너가 Stable(1년 지원, 고정 가능)이 됩니다. 2.x의 마지막은 2.10입니다.</div>
+            <div class="pick"><b>어디서 고르나요?</b>노트북 서비스를 만들 때(Connected ▾ » Create/Edit service) Runtime 버전(CPU/GPU)과 컴퓨트 풀을 선택합니다. ML Job은 <span class="mono">runtime_environment</span>로 지정합니다.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="foot">
+    <div class="caption" id="caption" aria-live="polite"></div>
+    <div class="summary" id="summary">
+      <div><b>한 플랫폼</b>데이터가 밖으로 나가지 않고 피처 → 학습 → 등록 → 추론 → 모니터링이 이어집니다.</div>
+      <div><b>Model Registry</b>모델은 버전 · 지표 · 태그로 관리되고, SQL 함수처럼 바로 추론에 씁니다.</div>
+      <div><b>실행 환경</b>컨테이너(Python · 학습) / 웨어하우스(SQL · 추론 · 모니터) / SPCS(서빙)를 나눠 씁니다.</div>
+      <div><b>정리</b>실습 후 SPCS 서비스 삭제, 노드 축소, 노트북 서비스 Suspend로 비용을 멈춥니다.</div>
+    </div>
+    </div>
+
+    <div class="controls">
+      <button id="btnPrev" aria-label="이전 단계">◀ 이전</button>
+      <button id="btnPlay" class="primary" aria-label="재생 또는 일시정지">▶ 재생</button>
+      <button id="btnNext" aria-label="다음 단계">다음 ▶</button>
+      <button id="btnReset" aria-label="처음부터">처음부터</button>
+      <button id="btnFs" aria-label="전체 화면">⛶ 전체 화면</button>
+      <button id="btnEdit" aria-label="수정 모드">✎ 수정</button>
+      <button id="btnSave" aria-label="저장">⤓ 저장</button>
+      <span class="hint">← → 이동 · Space 재생/정지 · F 전체 화면 · H 컨트롤 숨김 · E 수정 · ⌘/Ctrl+S 저장</span>
+      <div class="dots" id="dots" data-gen></div>
+    </div>
+  </div>
+  <div class="toast" id="toast" aria-live="polite"></div>
+
+  <script type="application/json" id="steps-data">
+  [
+    { "k": "__PLACEHOLDER__", "t": "" }
+  ]
+  </script>
+  <script>
+  (function () {
+    const STEPS_DEFAULT = [
+      { k: '시작', t: '대출 신청 정보를 보고 <b>긍정 응답(MORTGAGERESPONSE = 1)</b>을 예측합니다. 데이터가 Snowflake 밖으로 나가지 않고 피처부터 모니터링까지 한 플랫폼에서 이어집니다.' },
+      { k: '① 데이터', t: '원본 테이블(약 37만 건)을 <b>Snowpark DataFrame</b>으로 읽습니다. Python 코드가 SQL로 바뀌어 웨어하우스에서 실행되므로 데이터를 노트북으로 가져오지 않습니다.' },
+      { k: '② Feature Store', t: '<b>Entity</b>(LOAN_ID)와 <b>Feature View</b>로 피처 계산 로직을 등록합니다. Managed Feature View는 Dynamic Table로 자동 갱신됩니다.' },
+      { k: '③ Dataset', t: '<b>generate_dataset()</b>이 신청 시점 이전의 피처만 붙이는 point-in-time 조인으로 <b>버전이 있는 학습 데이터</b>를 만듭니다.' },
+      { k: '④ 학습', t: '오픈소스 <b>XGBoost</b>를 노트북의 Container Runtime에서 그대로 학습합니다. Snowflake 전용 문법이 아닙니다.' },
+      { k: '⑤ Model Registry', t: '<b>log_model()</b>로 모델 · 의존성 · 시그니처 · 지표를 함께 저장하면 <b>버전</b>이 생깁니다. 태그(DEV/PROD)와 default 버전으로 운영 모델을 표시합니다.' },
+      { k: '⑥ 추론', t: '등록된 모델은 <b>mv.run()</b>이나 SQL <b>MODEL(…)!PREDICT</b>로 바로 추론합니다. 테스트 점수가 학습 점수보다 크게 낮아 <b>과적합</b>을 발견합니다.' },
+      { k: '⑦ HPO · Experiments', t: '<b>Tuner</b>가 하이퍼파라미터 조합을 병렬로 시도합니다. 더 나은 모델을 새 버전으로 등록하고 <b>Experiments</b>로 비교한 뒤 <b>PROD로 승격</b>합니다.' },
+      { k: '⑧ 설명 가능성', t: '내장 <b>Explainability</b>로 각 피처가 예측에 얼마나 기여했는지(Shapley 값)를 계산합니다.' },
+      { k: '⑨ 모니터링', t: '<b>Model Monitor</b>가 예측 테이블과 학습 데이터를 비교해 성능 지표와 <b>드리프트</b>를 일 단위로 집계합니다.' },
+      { k: '리니지', t: '원본 테이블 → Feature View → Dataset → 모델 버전 → 모니터 연결이 <b>자동으로 기록</b>됩니다. 이 과정을 자동으로 반복하는 것이 Part 2입니다.' },
+      { k: '실행 환경', t: '같은 노트북 안의 작업도 <b>실행되는 곳이 다릅니다</b>. 노트북 컨테이너, 웨어하우스, SPCS를 차례로 봅니다.' },
+      { k: '노트북', t: '노트북 커널은 <b>컴퓨트 풀 노드 위의 Container Runtime</b>에서 동작합니다. Python 코드, XGBoost 학습, HPO가 여기서 실행됩니다.' },
+      { k: '웨어하우스', t: '<b>SQL 셀과 Snowpark 연산</b>은 웨어하우스에서 실행되고 결과만 돌아옵니다. Feature View 갱신, mv.run() 추론, 모니터 집계도 웨어하우스 작업입니다.' },
+      { k: 'SPCS', t: '<b>create_service()</b>가 Registry 모델로 추론 이미지를 빌드해 <b>Image Repository</b>에 저장하고 SPCS 서비스로 띄웁니다. 외부 앱은 REST로 호출합니다.' },
+      { k: '(선택) 분산 학습', t: '노트북에는 <b>Ray 클러스터</b>가 미리 구성되어 있습니다. <b>scale_cluster(4)</b>로 같은 풀의 노드를 늘리면 XGBEstimator가 학습을 여러 GPU 워커에 나눕니다.' },
+      { k: 'Container Runtime', t: '<b>Container Runtime</b>은 컴퓨트 풀 위에서 도는 <b>버전 관리되는 실행 환경</b>입니다. 맨 아래는 CPU 또는 GPU VM 노드의 묶음인 <b>컴퓨트 풀</b>입니다.' },
+      { k: 'SPCS + 이미지', t: '<b>SPCS</b>가 노드 위에서 컨테이너를 실행하고, 그 컨테이너가 <b>런타임 이미지</b>(Ubuntu 24.04 · Python 3.12 · Java 17)입니다. 런타임 버전을 고르면 이 이미지가 정해집니다.' },
+      { k: 'Snowflake 패키지', t: '<b>Snowpark, Snowpark Connect, Snowflake ML</b>이 기본 설치되어 있습니다. DataConnector, 분산 학습, HPO 같은 Snowflake ML API를 설치 없이 바로 씁니다.' },
+      { k: '오픈소스', t: 'XGBoost, LightGBM, scikit-learn, PyTorch, transformers, Ray 등 <b>자주 쓰는 오픈소스</b>가 들어 있습니다. GPU 이미지에는 CUDA와 RAPIDS(cuDF · cuML)가 추가됩니다.' },
+      { k: '내 코드', t: '같은 런타임 위에서 <b>노트북, ML Job, Python 파일, Code Bundle</b>이 실행됩니다. 없는 패키지는 <b>Artifact Repository</b>(Snowflake PyPI)나 <b>EAI</b>로 pip 설치하고, 필요하면 커스텀 이미지를 씁니다.' },
+      { k: 'Runtime 3.0', t: '<b>3.0</b>(2026-10-27)이 현재 Latest입니다. snowflake-ml-python <b>2.5</b>, polars 2.0, Iceberg 지원이 들어갔습니다. Latest → Stable(1년) → 지원 종료 → 사용 불가 순서로 수명이 관리됩니다.' },
+      { k: '정리', t: '노트북과 SPCS 서비스는 떠 있는 동안 컴퓨트 풀 비용이 나갑니다. 실습이 끝나면 <b>서비스 삭제, 노드 축소, 노트북 서비스 Suspend</b>를 잊지 마세요.' }
+    ];
+    const STEPS = (() => { try { const s = JSON.parse(document.getElementById('steps-data').textContent); return s[0] && s[0].k !== '__PLACEHOLDER__' ? s : STEPS_DEFAULT; } catch (e) { return STEPS_DEFAULT; } })();
+    const LAST = STEPS.length - 1;
+    const SCENE_OF = [0,0,0,0,0,0,0,0,0,0,0, 1,1,1,1,1, 2,2,2,2,2,2, 2];
+    const SCENES = ['sceneA', 'sceneB', 'sceneC'];
+    const STEP_MS_OF = [4500,4200,4200,4200,4200,4500,4500,4800,4000,4200,4800, 4200,4800,5600,7200,5600, 5000,5200,4800,5200,5600,6400, 6000];
+    const LOOP = false;
+    const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const $ = (id) => document.getElementById(id);
+
+    const stage = $('stage'), fx = $('fx'), wrap = $('wrap');
+    const caption = $('caption'), summary = $('summary'), dotsEl = $('dots'), btnPlay = $('btnPlay');
+    let step = 0, playing = false, timer = null, pending = [], loops = [], gen = 0, FS = 1;
+    STEPS.forEach(() => dotsEl.appendChild(document.createElement('span')));
+
+    function later(fn, ms) { const g = gen; pending.push(setTimeout(() => { if (g === gen) fn(); }, ms)); }
+    function every(fn, ms) { const g = gen; loops.push(setInterval(() => { if (g === gen) fn(); }, ms)); }
+    function clearAll() {
+      gen++;
+      pending.forEach(clearTimeout); pending = [];
+      loops.forEach(clearInterval); loops = [];
+      stage.querySelectorAll('.packet').forEach((p) => { p.getAnimations().forEach((a) => a.cancel()); p.remove(); });
+    }
+
+    // ---------- geometry (divide by FS: in fullscreen the whole design is scaled) ----------
+    function rel(el) {
+      const s = stage.getBoundingClientRect(), r = el.getBoundingClientRect();
+      return { l: (r.left - s.left) / FS, t: (r.top - s.top) / FS, r: (r.right - s.left) / FS, b: (r.bottom - s.top) / FS,
+               cx: ((r.left + r.right) / 2 - s.left) / FS, cy: ((r.top + r.bottom) / 2 - s.top) / FS };
+    }
+    function edge(a, b) {
+      const A = rel(a), B = rel(b);
+      if (A.r <= B.l) return [A.r, A.cy, B.l, B.cy];
+      if (B.r <= A.l) return [A.l, A.cy, B.r, B.cy];
+      if (A.b <= B.t) return [A.cx, A.b, B.cx, B.t];
+      return [A.cx, A.t, B.cx, B.b];
+    }
+    function packet(fromEl, toEl, label, cls, dur, onDone) {
+      if (reduceMotion) { if (onDone) onDone(); return; }
+      const myGen = gen;
+      const p = document.createElement('div');
+      p.className = 'packet ' + (cls || ''); p.textContent = label;
+      stage.appendChild(p);
+      const [x1, y1, x2, y2] = edge(fromEl, toEl);
+      const w = p.offsetWidth / 2, h = p.offsetHeight / 2;
+      const a = p.animate([
+        { transform: `translate(${x1 - w}px, ${y1 - h}px)`, opacity: 0 },
+        { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.88 },
+        { transform: `translate(${x2 - w}px, ${y2 - h}px)`, opacity: 0 }
+      ], { duration: dur || 1300, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
+      a.onfinish = () => { p.remove(); if (onDone && myGen === gen) onDone(); };
+    }
+
+    // ---------- static connector lines ----------
+    // [from, to, scene, step it appears, optional label]
+    const LINKS = [
+      ['c1','c2',0,2], ['c2','c3',0,3], ['c3','c4',0,4], ['c4','c5',0,5], ['c5','c6',0,6],
+      ['c6','c7',0,7], ['c7','c8',0,8], ['c8','c9',0,9], ['c9','c10',0,10],
+      ['nbSql','whSql',1,13], ['reg','img',1,14], ['img','svc',1,14], ['svc','app',1,14]
+    ];
+    const NS = 'http://www.w3.org/2000/svg';
+    function drawLinks(animate) {
+      const myGen = gen;
+      while (fx.firstChild) fx.removeChild(fx.firstChild);
+      const defs = document.createElementNS(NS, 'defs');
+      defs.innerHTML = '<marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#29B5E8"/></marker>';
+      fx.appendChild(defs);
+      const sc = SCENE_OF[step];
+      LINKS.forEach(([a, b, s, at, label]) => {
+        if (s !== sc || step < at) return;
+        const [x1, y1, x2, y2] = edge($(a), $(b));
+        const p = document.createElementNS(NS, 'path');
+        p.setAttribute('d', `M${x1},${y1} L${x2},${y2}`);
+        p.setAttribute('fill', 'none'); p.setAttribute('stroke', '#29B5E8'); p.setAttribute('stroke-width', '2');
+        p.setAttribute('stroke-linecap', 'round');
+        fx.appendChild(p);
+        const fresh = animate && at === step && !reduceMotion;
+        if (fresh) {
+          const len = p.getTotalLength();
+          p.style.strokeDasharray = len; p.style.strokeDashoffset = len;
+          const an = p.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration: 650, easing: 'ease-out', fill: 'forwards' });
+          an.onfinish = () => { if (myGen === gen) p.setAttribute('marker-end', 'url(#arw)'); };
+        } else {
+          p.setAttribute('marker-end', 'url(#arw)');
+        }
+        if (label) {
+          const t = document.createElementNS(NS, 'text');
+          const horiz = Math.abs(x2 - x1) > Math.abs(y2 - y1);
+          t.setAttribute('x', (x1 + x2) / 2 + (horiz ? 0 : 8)); t.setAttribute('y', (y1 + y2) / 2 + (horiz ? -8 : 4));
+          t.setAttribute('text-anchor', horiz ? 'middle' : 'start');
+          t.textContent = label;
+          fx.appendChild(t);
+          if (fresh) { t.style.opacity = 0; t.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500, delay: 450, fill: 'forwards' }); }
+        }
+      });
+    }
+
+    function applyStep(step, animate) {
+      const sc = SCENE_OF[step];
+      SCENES.forEach((id, i) => $(id).classList.toggle('on', i === sc));
+      const tog = (id, cls, on) => $(id).classList.toggle(cls, on);
+
+      // Scene A
+      for (let i = 1; i <= 9; i++) { tog('c' + i, 'show', sc === 0 && step >= i); tog('c' + i, 'active', sc === 0 && step === i); }
+      tog('c10', 'show', sc === 0 && step >= 10); tog('c10', 'active', false);
+      tog('lineage', 'show', sc === 0 && step >= 10);
+
+      // Scene B
+      tog('zN', 'show', step >= 12); tog('zN', 'active', step === 12 || step === 15);
+      tog('zW', 'show', step >= 13); tog('zW', 'active', step === 13);
+      tog('zS', 'show', step >= 14); tog('zS', 'active', step === 14);
+      ['nbPy', 'nbTrain'].forEach((id) => tog(id, 'lit', step === 12));
+      tog('nbSql', 'lit', step === 13);
+      ['whSql', 'whFv', 'whInf', 'whMon'].forEach((id) => tog(id, 'lit', step === 13));
+      ['reg', 'img', 'svc', 'app'].forEach((id) => tog(id, 'lit', step === 14));
+      ['nW1', 'nW2', 'nW3'].forEach((id) => tog(id, 'on', step === 15));
+      // Scene C: layers build bottom-up (L1 first)
+      ['L1', 'L2', 'L3', 'L4', 'L5', 'L6'].forEach((id, i) => {
+        const at = i === 0 ? 16 : i === 1 || i === 2 ? 17 : i + 15;
+        tog(id, 'show', step >= at);
+        tog(id, 'active', step === at);
+      });
+      tog('r3', 'show', step >= 21); tog('r3', 'active', step === 21);
+      summary.classList.toggle('show', step >= LAST);
+      caption.classList.toggle('gone', step >= LAST);
+
+      if (!animate) return;
+      if (step === 13) {
+        const cycle = () => packet($('nbSql'), $('whSql'), 'SQL · Snowpark', '', 1300, () => packet($('whSql'), $('nbSql'), '결과', 'dark', 1100));
+        later(cycle, 500); every(cycle, 2900);
+      }
+      if (step === 14) {
+        later(() => packet($('reg'), $('img'), '이미지 빌드', '', 1300,
+          () => packet($('img'), $('svc'), '배포', 'dark', 1100, () => {
+            const call = () => packet($('app'), $('svc'), 'POST /predict', '', 1100, () => packet($('svc'), $('app'), '예측', 'dark', 1000));
+            call(); every(call, 2600);
+          })), 500);
+      }
+      if (step === 15) {
+        later(() => ['nW1', 'nW2', 'nW3'].forEach((id, i) => later(() => packet($('nHead'), $(id), '작업', '', 900), i * 220)), 400);
+      }
+    }
+
+    function render(animate) {
+      clearAll();
+      applyStep(step, animate);
+      setTimeout(() => drawLinks(animate), 0);
+      const s = STEPS[step];
+      caption.innerHTML = '<span class="k">' + s.k + '</span><span class="t">' + s.t + '</span>';
+      if (editing) caption.querySelectorAll('.k, .t').forEach((el) => el.setAttribute('contenteditable', 'true'));
+      caption.classList.remove('fade'); void caption.offsetWidth; caption.classList.add('fade');
+      Array.from(dotsEl.children).forEach((d, i) => d.classList.toggle('on', i <= step));
+    }
+    function go(n) {
+      step = LOOP ? (n + STEPS.length) % STEPS.length : Math.max(0, Math.min(LAST, n));
+      render(true); schedule();
+    }
+    function schedule() {
+      clearTimeout(timer);
+      if (!playing) return;
+      if (!LOOP && step >= LAST) { setPlaying(false); return; }
+      timer = setTimeout(() => go(step + 1), STEP_MS_OF[step] || 4200);
+    }
+    function setPlaying(p) {
+      playing = p; btnPlay.textContent = p ? '❚❚ 일시정지' : '▶ 재생';
+      if (p) { if (!LOOP && step >= LAST) go(0); else schedule(); } else clearTimeout(timer);
+    }
+
+    // ---------- fullscreen scale-to-fit ----------
+    function fit() {
+      if (!document.fullscreenElement) { FS = 1; document.documentElement.style.removeProperty('--fs'); return; }
+      document.documentElement.style.setProperty('--fs', 1);
+      const w = wrap.offsetWidth, h = wrap.offsetHeight;
+      FS = Math.min(window.innerWidth / w, window.innerHeight / h) * 0.98;
+      document.documentElement.style.setProperty('--fs', FS);
+    }
+
+    const controls = document.querySelector('.controls');
+    const btnFs = $('btnFs'), toast = $('toast');
+    let toastTimer;
+    function showToast(msg) {
+      toast.textContent = msg; toast.classList.add('show');
+      clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('show'), 1800);
+    }
+    function toggleFullscreen() {
+      if (document.fullscreenElement) { document.exitFullscreen(); return; }
+      if (!document.documentElement.requestFullscreen) { showToast('이 환경에서는 전체 화면을 지원하지 않습니다'); return; }
+      document.documentElement.requestFullscreen().catch(() => showToast('전체 화면을 열 수 없습니다 (브라우저 설정 확인)'));
+    }
+    function toggleControls() {
+      const hidden = controls.classList.toggle('hidden');
+      showToast(hidden ? 'H 키를 누르면 컨트롤이 다시 표시됩니다' : '컨트롤 표시');
+      setTimeout(() => { fit(); drawLinks(false); }, 50);
+    }
+    $('btnPrev').addEventListener('click', () => { setPlaying(false); go(step - 1); });
+    $('btnNext').addEventListener('click', () => { setPlaying(false); go(step + 1); });
+    $('btnReset').addEventListener('click', () => { step = 0; setPlaying(true); go(0); });
+    btnPlay.addEventListener('click', () => setPlaying(!playing));
+    btnFs.addEventListener('click', toggleFullscreen);
+    document.addEventListener('fullscreenchange', () => {
+      btnFs.textContent = document.fullscreenElement ? '⛶ 전체 화면 해제' : '⛶ 전체 화면';
+      if (document.fullscreenElement) showToast('Esc: 전체 화면 해제 · H: 컨트롤 숨김/표시');
+      setTimeout(() => { fit(); render(false); }, 150);
+    });
+    document.addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.code === 'KeyS') { e.preventDefault(); save(); return; }
+      if (e.target.isContentEditable) { if (e.key === 'Escape') e.target.blur(); return; }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.code === 'KeyE') { setEditing(!editing); return; }
+      if (e.key === 'ArrowRight') { setPlaying(false); go(step + 1); }
+      else if (e.key === 'ArrowLeft') { setPlaying(false); go(step - 1); }
+      else if (e.key === ' ') { e.preventDefault(); setPlaying(!playing); }
+      else if (e.code === 'KeyF' || e.key === 'f' || e.key === 'F') { toggleFullscreen(); }
+      else if (e.code === 'KeyH' || e.key === 'h' || e.key === 'H') { toggleControls(); }
+    });
+    let rt;
+    window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { fit(); drawLinks(false); }, 120); });
+
+    // ===== Edit mode + save =====
+    let editing = false, dirty = false, fileHandle = null;
+    const btnEdit = $('btnEdit'), btnSave = $('btnSave');
+    function editableTargets() {
+      const out = [];
+      document.querySelectorAll('header h1, header p, #stage *, #summary *').forEach((el) => {
+        if (el.closest('svg') || el.closest('[data-gen]') || el.classList.contains('packet')) return;
+        if (out.some((o) => o.contains(el))) return;
+        if ([...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) out.push(el);
+      });
+      return out;
+    }
+    function setEditing(on) {
+      editing = on;
+      document.body.classList.toggle('editing', on);
+      btnEdit.classList.toggle('on', on);
+      btnEdit.textContent = on ? '✓ 수정 완료' : '✎ 수정';
+      editableTargets().concat([...caption.querySelectorAll('.k, .t')]).forEach((el) => {
+        if (on) el.setAttribute('contenteditable', 'true'); else el.removeAttribute('contenteditable');
+      });
+      if (on) { setPlaying(false); showToast('수정 모드 · 글자를 클릭해 수정 · ⌘/Ctrl+S 저장'); }
+    }
+    document.addEventListener('input', (e) => {
+      dirty = true;
+      const c = e.target.closest && e.target.closest('#caption .k, #caption .t');
+      if (c) STEPS[step][c.classList.contains('k') ? 'k' : 't'] = c.innerHTML;
+    });
+    function snapshotHtml() {
+      const doc = document.documentElement.cloneNode(true);
+      doc.querySelectorAll('[contenteditable]').forEach((el) => el.removeAttribute('contenteditable'));
+      doc.querySelectorAll('[data-gen]').forEach((el) => { el.innerHTML = ''; });
+      doc.querySelectorAll('.packet').forEach((el) => el.remove());
+      doc.removeAttribute('style');
+      doc.querySelector('body').classList.remove('editing');
+      doc.querySelector('.controls').classList.remove('hidden');
+      doc.querySelector('#toast').classList.remove('show');
+      doc.querySelector('#steps-data').textContent = '\n' + JSON.stringify(STEPS, null, 2).replace(/</g, '\\u003c') + '\n  ';
+      return '<!DOCTYPE html>\n' + doc.outerHTML + '\n';
+    }
+    function idb(op, key, val) {
+      return new Promise((res) => {
+        try {
+          const rq = indexedDB.open('motion-slides', 1);
+          rq.onupgradeneeded = () => rq.result.createObjectStore('handles');
+          rq.onsuccess = () => {
+            const st = rq.result.transaction('handles', op === 'get' ? 'readonly' : 'readwrite').objectStore('handles');
+            const r = op === 'get' ? st.get(key) : st.put(val, key);
+            r.onsuccess = () => res(op === 'get' ? r.result || null : true); r.onerror = () => res(null);
+          };
+          rq.onerror = () => res(null);
+        } catch (e) { res(null); }
+      });
+    }
+    async function save() {
+      if (document.activeElement && document.activeElement.isContentEditable) document.activeElement.blur();
+      const html = snapshotHtml();
+      const name = decodeURIComponent(location.pathname.split('/').pop() || 'slide.html');
+      if (window.showSaveFilePicker) {
+        try {
+          if (!fileHandle) fileHandle = await idb('get', location.pathname);
+          if (fileHandle && (await fileHandle.queryPermission({ mode: 'readwrite' })) !== 'granted' &&
+              (await fileHandle.requestPermission({ mode: 'readwrite' })) !== 'granted') fileHandle = null;
+          if (!fileHandle) {
+            const last = await idb('get', '__last__');
+            fileHandle = await window.showSaveFilePicker({ id: 'motion-slides', suggestedName: name, startIn: last || 'documents',
+              types: [{ description: 'HTML', accept: { 'text/html': ['.html'] } }] });
+            await idb('put', location.pathname, fileHandle); await idb('put', '__last__', fileHandle);
+          }
+          const w = await fileHandle.createWritable(); await w.write(html); await w.close();
+          dirty = false; showToast('저장됨 (덮어쓰기): ' + fileHandle.name); return;
+        } catch (err) { if (err.name === 'AbortError') return; fileHandle = null; }
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([html], { type: 'text/html' })); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      dirty = false; showToast('다운로드됨: ' + name + ' — 원본 파일을 교체하세요');
+    }
+    btnEdit.addEventListener('click', () => setEditing(!editing));
+    btnSave.addEventListener('click', save);
+    window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+
+    btnPlay.textContent = '▶ 재생';
+    go(0);
+  })();
+  </script>
+</body>
+</html>
