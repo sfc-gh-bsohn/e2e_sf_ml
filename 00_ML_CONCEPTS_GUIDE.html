@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="snowflake-source" content="cortex-agent-authored" />
+<title>ML 기본 개념 가이드 · Snowflake ML 파트너 워크숍</title>
+<script type="application/json" id="snowflake-report-metadata">
+{
+  "generated": "2026-11-14",
+  "intent": "Concept guide for partner engineers with no ML background, used before and during the Snowflake ML hands-on (Part 1 and Part 2 notebooks)",
+  "dataSources": [
+    { "type": "file", "path": "partner_lab/01_E2E_ML_WORKFLOW.ipynb" },
+    { "type": "file", "path": "partner_lab/02_MLOPS_PIPELINE.ipynb" },
+    { "type": "file", "path": "partner_lab/01_LAB_OVERVIEW.md" },
+    { "type": "file", "path": "partner_lab/02_LAB_OVERVIEW.md" }
+  ],
+  "sections": [
+    { "id": "s-ml", "title": "머신러닝이란" }, { "id": "s-data", "title": "피처와 라벨" },
+    { "id": "s-fs", "title": "Feature Store" }, { "id": "s-pit", "title": "Point-in-time" },
+    { "id": "s-ohe", "title": "전처리" }, { "id": "s-split", "title": "학습/테스트 분할" },
+    { "id": "s-xgb", "title": "XGBoost" }, { "id": "s-metric", "title": "평가 지표" },
+    { "id": "s-overfit", "title": "과적합" }, { "id": "s-hpo", "title": "HPO" },
+    { "id": "s-reg", "title": "Model Registry" }, { "id": "s-infer", "title": "추론" },
+    { "id": "s-shap", "title": "SHAP" }, { "id": "s-drift", "title": "드리프트" },
+    { "id": "s-mlops", "title": "MLOps (Part 2)" }, { "id": "s-gloss", "title": "용어집" }
+  ],
+  "producerNotes": "Interactive numbers (confusion matrix, overfitting curve, PSI bars) are illustrative examples, not notebook outputs; each widget says so. Notebook cell numbers refer to 01_E2E_ML_WORKFLOW.ipynb as of 2026-11-06."
+}
+</script>
+<style>
+  :root {
+    color-scheme: light dark;
+    --sf-blue: #29B5E8; --sf-mid: #11567F; --sf-navy: #003545; --sf-sky: #71D3DC;
+    --bg: light-dark(#F7FAFC, #0B1E26); --panel: light-dark(#FFFFFF, #10303D);
+    --text: light-dark(#0F2A36, #E6F3F8); --muted: light-dark(#5B7280, #9CB8C4);
+    --line: light-dark(#D3E3EA, #22495A); --soft: light-dark(#EEF6FA, #0F3442);
+    --good: light-dark(#0E8A5F, #4FD6A0); --bad: light-dark(#C0392B, #FF8A7A); --warn: light-dark(#B7791F, #F6C25B);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.6; font-size: 17px; }
+  code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.92em; }
+  a { color: light-dark(#1d6fa5, #7dd3fc); }
+  .layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); min-height: 100vh; }
+  nav { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 22px 14px; border-right: 1px solid var(--line); background: var(--panel); }
+  nav .brand { font-weight: 800; font-size: 18px; margin-bottom: 4px; }
+  nav .brand span { color: var(--sf-blue); }
+  nav .hint { font-size: 12.5px; color: var(--muted); margin-bottom: 14px; }
+  nav .grp { font-size: 12px; font-weight: 700; color: var(--muted); margin: 14px 6px 4px; letter-spacing: .04em; }
+  nav a { display: block; padding: 5px 10px; border-radius: 8px; color: var(--text); text-decoration: none; font-size: 14.5px; }
+  nav a:hover { background: var(--soft); }
+  nav a.on { background: var(--sf-blue); color: #fff; font-weight: 650; }
+  main { padding: clamp(18px, 4vw, 44px); max-width: 1000px; width: 100%; }
+  header.top h1 { margin: 0; font-size: clamp(28px, 4vw, 40px); letter-spacing: -0.01em; }
+  header.top h1 span { color: var(--sf-blue); }
+  header.top p { color: var(--muted); margin: 6px 0 0; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: clamp(18px, 3vw, 30px);
+    margin: 22px 0; scroll-margin-top: 16px; }
+  section.focus { border-color: var(--sf-blue); box-shadow: 0 6px 24px light-dark(rgba(41,181,232,.18), rgba(41,181,232,.15)); }
+  section h2 { margin: 0 0 4px; font-size: clamp(22px, 2.8vw, 28px); }
+  section h2 .no { color: var(--sf-blue); margin-right: 8px; }
+  .where { display: inline-block; font-size: 13px; color: #fff; background: var(--sf-mid); border-radius: 999px; padding: 2px 10px; margin: 2px 6px 10px 0; }
+  .where.p2 { background: var(--sf-navy); }
+  .one { font-size: 1.12em; font-weight: 650; border-left: 4px solid var(--sf-blue); padding: 6px 12px; background: var(--soft); border-radius: 0 10px 10px 0; margin: 10px 0 14px; }
+  .analogy { color: var(--muted); }
+  .analogy b { color: var(--text); }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin: 12px 0; }
+  .box { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--bg); }
+  .box h4 { margin: 0 0 6px; font-size: 15.5px; }
+  .tw { overflow-x: auto; margin: 10px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 15px; }
+  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); font-weight: 650; }
+  td.c, th.c { text-align: center; }
+  .pill { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 13px; font-weight: 650; background: var(--soft); border: 1px solid var(--line); }
+  .ok { color: var(--good); font-weight: 700; } .ng { color: var(--bad); font-weight: 700; } .wa { color: var(--warn); font-weight: 700; }
+  .widget { border: 1.5px dashed var(--sf-blue); border-radius: 14px; padding: 14px 16px; margin: 14px 0; background: var(--bg); }
+  .widget .wt { font-weight: 750; margin-bottom: 6px; }
+  .widget .note { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  input[type=range] { width: min(360px, 100%); accent-color: var(--sf-blue); }
+  button { font: inherit; font-size: 14.5px; border: 1px solid var(--sf-blue); background: var(--panel); color: var(--text); border-radius: 999px; padding: 4px 14px; cursor: pointer; }
+  button.on, button:hover { background: var(--sf-blue); color: #fff; }
+  .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
+  .flow .st { background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; font-weight: 600; font-size: 15px; }
+  .flow .st.hl { border-color: var(--sf-blue); background: light-dark(#E3F5FC, #14465A); }
+  .flow .ar { color: var(--sf-blue); font-weight: 800; }
+  .cm { display: grid; grid-template-columns: auto 1fr 1fr; gap: 4px; max-width: 420px; font-size: 14.5px; }
+  .cm div { padding: 8px; border-radius: 8px; text-align: center; }
+  .cm .h { font-weight: 650; color: var(--muted); }
+  .cm .tp, .cm .tn { background: light-dark(#DDF5EA, #12402F); } .cm .fp, .cm .fn { background: light-dark(#FBE3E0, #4A1F1B); }
+  .cm b { display: block; font-size: 22px; }
+  .meters { display: grid; grid-template-columns: 90px 1fr 64px; gap: 6px 10px; align-items: center; max-width: 520px; margin-top: 10px; font-size: 14.5px; }
+  .bar { height: 14px; background: var(--soft); border-radius: 999px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--sf-blue); border-radius: 999px; transition: width .25s; }
+  .bar i.alt { background: var(--warn); }
+  svg.chart { width: 100%; max-width: 560px; height: auto; display: block; }
+  svg.chart text { font-size: 12px; fill: var(--muted); }
+  .kbd { font-family: ui-monospace, Menlo, monospace; font-size: 12px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; }
+  .ask { background: light-dark(#FFF7E6, #3A2E12); border: 1px solid light-dark(#F3D9A4, #6B5323); border-radius: 10px; padding: 8px 12px; margin-top: 12px; font-size: 15px; }
+  .ask b { color: var(--warn); }
+  @media (max-width: 820px) { .layout { grid-template-columns: 1fr; } nav { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); } }
+  @media print { nav { display: none; } .layout { grid-template-columns: 1fr; } section { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<div class="layout">
+<nav id="toc">
+  <div class="brand">ML 개념 <span>가이드</span></div>
+  <div class="hint"><span class="kbd">←</span> <span class="kbd">→</span> 개념 이동 · <span class="kbd">T</span> 목차 숨기기</div>
+  <div class="grp">시작하기</div>
+  <a href="#s-ml">0. 머신러닝이란</a>
+  <a href="#s-data">1. 피처와 라벨</a>
+  <div class="grp">데이터 준비 (Part 1)</div>
+  <a href="#s-fs">2. Feature Store</a>
+  <a href="#s-pit">3. Point-in-time · 누수</a>
+  <a href="#s-ohe">4. 전처리 (원-핫 · 결측치)</a>
+  <a href="#s-prep-more" style="padding-left:26px;font-size:13.5px">└ 다른 전처리기</a>
+  <a href="#s-split">5. 학습/테스트 분할</a>
+  <div class="grp">학습과 평가 (Part 1)</div>
+  <a href="#s-xgb">6. 모델과 XGBoost</a>
+  <a href="#s-metric">7. 평가 지표 (F1)</a>
+  <a href="#s-overfit">8. 과적합</a>
+  <a href="#s-hpo">9. 하이퍼파라미터 · HPO</a>
+  <div class="grp">운영 (Part 1)</div>
+  <a href="#s-reg">10. Model Registry</a>
+  <a href="#s-infer">11. 추론 3가지</a>
+  <a href="#s-shap">12. 설명 가능성 (SHAP)</a>
+  <a href="#s-drift">13. 모니터링 · 드리프트</a>
+  <a href="#s-skew" style="padding-left:26px;font-size:13.5px">└ Drift vs Skew</a>
+  <div class="grp">자동화 (Part 2)</div>
+  <a href="#s-mlops">14. MLOps 파이프라인</a>
+  <a href="#s-gloss">15. 용어집</a>
+</nav>
+<main>
+<header class="top">
+  <h1>Snowflake ML · <span>기본 개념 가이드</span></h1>
+  <p>ML을 처음 접하는 엔지니어를 위한 실습 동반 자료. 실습 전에 한 번 훑고, 실습 중 막히는 개념이 나오면 왼쪽 목차에서 바로 찾아 보세요. 각 개념에 <span class="where">노트북 위치</span>를 표시했습니다.</p>
+</header>
+
+<section id="s-ml">
+  <h2><span class="no">0</span>머신러닝이란?</h2>
+  <span class="where">Part 1 전체</span>
+  <div class="one">규칙을 사람이 짜는 대신, <b>과거 데이터(문제 + 정답)</b>에서 규칙을 컴퓨터가 찾게 하는 것.</div>
+  <div class="grid2">
+    <div class="box"><h4>전통적인 프로그램</h4>사람이 규칙을 씀<br><code>if 소득 &gt; 5천만 and 대출 &lt; 3억: 승인</code></div>
+    <div class="box"><h4>머신러닝</h4>정답이 있는 과거 데이터 37만 건을 주면, 모델이 규칙을 스스로 학습 → 새 신청 건에 대해 예측</div>
+  </div>
+  <p><b>이 랩의 문제</b>: 주택담보대출 신청 정보를 보고 신청자가 <b>긍정 응답(<code>MORTGAGERESPONSE = 1</code>)</b>을 할지 예측합니다. 답이 1 또는 0 둘 중 하나이므로 <b>이진 분류(classification)</b> 문제입니다.</p>
+  <div class="tw"><table>
+    <tr><th>문제 유형</th><th>답의 형태</th><th>예시</th><th>이 워크숍</th></tr>
+    <tr><td><b>분류</b></td><td>범주 (예/아니오)</td><td>승인 여부, 이탈 여부</td><td>Part 1·2 (XGBoost), Part 4 <code>CLASSIFICATION</code></td></tr>
+    <tr><td>회귀</td><td>숫자</td><td>대출 금액, 집값</td><td>—</td></tr>
+    <tr><td>시계열 예측</td><td>미래의 숫자</td><td>다음 주 일별 대출액</td><td>Part 4 <code>FORECAST</code></td></tr>
+    <tr><td>이상 탐지</td><td>정상/이상</td><td>이상하게 많은 날</td><td>Part 4 <code>ANOMALY_DETECTION</code></td></tr>
+  </table></div>
+  <div class="flow"><span class="st">데이터</span><span class="ar">→</span><span class="st">피처 만들기</span><span class="ar">→</span><span class="st">학습</span><span class="ar">→</span><span class="st">평가</span><span class="ar">→</span><span class="st">등록</span><span class="ar">→</span><span class="st">예측(추론)</span><span class="ar">→</span><span class="st">모니터링</span></div>
+  <p class="analogy">이 가이드는 위 흐름 순서대로 개념을 설명합니다. 노트북도 같은 순서로 진행됩니다.</p>
+</section>
+
+<section id="s-data">
+  <h2><span class="no">1</span>피처(Feature)와 라벨(Label)</h2>
+  <span class="where">셀 11~21 · 데이터 읽기, 피처 엔지니어링</span>
+  <div class="one">피처 = 모델이 보는 <b>입력</b>(문제), 라벨 = 맞히고 싶은 <b>정답</b>. 데이터 한 행 = 대출 신청 1건.</div>
+  <div class="tw"><table>
+    <tr><th>LOAN_ID</th><th>INCOME</th><th>LOAN_AMOUNT</th><th>INCOME_LOAN_RATIO</th><th>LOAN_PURPOSE_NAME</th><th>AVG_COUNTY_INCOME</th><th class="c">MORTGAGERESPONSE</th></tr>
+    <tr><td>1001</td><td>85,000</td><td>210,000</td><td>0.40</td><td>Home purchase</td><td>72,000</td><td class="c"><b>1</b></td></tr>
+    <tr><td>1002</td><td>41,000</td><td>300,000</td><td>0.14</td><td>Refinancing</td><td>55,000</td><td class="c"><b>0</b></td></tr>
+    <tr><td colspan="6" style="color:var(--muted)">← 피처 (입력) · 값은 설명용 예시</td><td class="c" style="color:var(--muted)">라벨 (정답)</td></tr>
+  </table></div>
+  <h4>피처 엔지니어링 = 원본 컬럼을 모델이 쓰기 좋은 피처로 바꾸기</h4>
+  <div class="tw"><table>
+    <tr><th>노트북에서 만든 피처</th><th>어떻게</th><th>왜 도움이 되나</th></tr>
+    <tr><td><code>INCOME_LOAN_RATIO</code></td><td>소득 ÷ 대출금</td><td>소득과 대출금을 따로 보는 것보다 "갚을 여력"을 직접 보여 줌</td></tr>
+    <tr><td><code>AVG_COUNTY_INCOME</code></td><td>카운티별 평균 소득 (group by)</td><td>지역 수준 정보 추가</td></tr>
+    <tr><td><code>HIGH_INCOME_FLAG</code></td><td>소득 &gt; 카운티 평균이면 1</td><td>"그 지역에서 상대적으로 고소득인가"</td></tr>
+    <tr><td><code>AVG_THIRTY_DAY_LOAN_AMOUNT</code></td><td>최근 30일 평균 대출금 (window)</td><td>최근 시장 분위기</td></tr>
+    <tr><td><code>MONTH</code>, <code>DAY_OF_YEAR</code>, <code>DOTW</code></td><td>날짜 분해</td><td>계절·요일 패턴</td></tr>
+  </table></div>
+  <div class="box"><h4>Snowpark DataFrame은 왜 쓰나요?</h4>pandas처럼 보이지만 데이터를 노트북으로 가져오지 않습니다. 코드가 <b>SQL로 바뀌어 웨어하우스에서 실행</b>되고, 결과가 필요할 때(<code>show()</code>, <code>to_pandas()</code>)만 실행됩니다(지연 실행). 셀 21의 <code>explain()</code>으로 변환된 SQL을 볼 수 있습니다.</div>
+  <div class="ask"><b>물어보기 좋은 질문</b> · "피처는 많을수록 좋나요?" → 아닙니다. 쓸모없는 피처는 잡음이 되고 과적합을 부릅니다. 12장 SHAP에서 실제로 거의 기여하지 않는 피처가 보입니다.</div>
+</section>
+
+<section id="s-fs">
+  <h2><span class="no">2</span>Feature Store · Entity · Feature View</h2>
+  <span class="where">셀 22~35</span>
+  <div class="one">피처 계산 로직을 <b>한 곳에 등록</b>해 두고, 학습할 때와 예측할 때 <b>똑같은 피처</b>를 꺼내 쓰는 저장소.</div>
+  <p class="analogy"><b>비유</b>: 팀마다 "소득 대비 대출 비율"을 각자 엑셀로 계산하면 숫자가 미묘하게 달라집니다. Feature Store는 공식 계산식을 한 번 등록해 모두가 같은 값을 쓰게 하는 "사내 표준 계산표"입니다.</p>
+  <div class="grid2">
+    <div class="box"><h4>Entity (엔티티)</h4>피처가 <b>무엇에 대한</b> 값인지. 이 랩에서는 <code>LOAN_ID</code> = 대출 신청 1건. 조인 키 역할.</div>
+    <div class="box"><h4>Feature View (피처 뷰)</h4>피처 계산 로직(Snowpark DataFrame)을 이름과 버전을 붙여 등록한 것. <code>refresh_freq="1 day"</code> → 내부적으로 <b>Dynamic Table</b>이 매일 자동 갱신(Managed Feature View).</div>
+  </div>
+  <div class="flow"><span class="st">원본 테이블</span><span class="ar">→</span><span class="st hl">Feature View (계산 로직)</span><span class="ar">→</span><span class="st">Dynamic Table (매일 갱신)</span><span class="ar">→</span><span class="st">학습 · 예측에 재사용</span></div>
+  <p>확인: Snowsight <b>AI &amp; ML » Features</b> → <code>MORTGAGE_FEATURE_VIEW</code> → <b>Lineage</b> 탭</p>
+</section>
+
+<section id="s-pit">
+  <h2><span class="no">3</span>Dataset · Point-in-time 조인 · 데이터 누수</h2>
+  <span class="where">셀 36~41 · <code>generate_dataset()</code></span>
+  <div class="one">학습 데이터에는 <b>그 신청 시점에 알 수 있었던 값</b>만 넣어야 한다. 미래 정보가 섞이면 "시험 답안지를 보고 공부한" 모델이 된다.</div>
+  <div class="widget" id="w-pit">
+    <div class="wt">직접 보기 · 1월 15일 신청 건의 "최근 30일 평균 대출금"</div>
+    <div class="row"><button data-pit="ok" class="on">Point-in-time (올바름)</button><button data-pit="leak">그냥 최신값 조인 (누수)</button></div>
+    <svg class="chart" viewBox="0 0 560 120" aria-label="timeline">
+      <line x1="20" y1="60" x2="540" y2="60" stroke="currentColor" opacity=".35"/>
+      <g id="pit-pts"></g>
+      <line x1="280" y1="20" x2="280" y2="100" stroke="#29B5E8" stroke-width="2" stroke-dasharray="4 3"/>
+      <text x="284" y="18">신청 시점 1/15</text>
+      <text x="20" y="115">12/16</text><text x="500" y="115">2/14</text>
+    </svg>
+    <div id="pit-msg"></div>
+    <div class="note">점 = 다른 대출 건(설명용 예시). 파란 점선 오른쪽은 신청 당시에는 알 수 없던 미래입니다.</div>
+  </div>
+  <p><code>generate_dataset()</code>은 학습할 행 목록(<b>spine</b>: LOAN_ID + 시각 + 라벨)에 Feature View 값을 point-in-time으로 붙여, <b>버전이 있는 불변 Dataset</b>을 만듭니다. 나중에 "그 모델을 정확히 어떤 데이터로 학습했나"를 재현할 수 있습니다.</p>
+</section>
+
+<section id="s-ohe">
+  <h2><span class="no">4</span>전처리 · 원-핫 인코딩 · 결측치</h2>
+  <span class="where">셀 42~49 · <code>OneHotEncoder</code>, <code>fillna(0)</code></span>
+  <div class="one">모델은 숫자만 이해한다. 글자 범주는 <b>0/1 컬럼 여러 개</b>로 펼치고(원-핫), 빈 값은 채운다.</div>
+  <div class="widget" id="w-ohe">
+    <div class="wt">직접 보기 · <code>LOAN_PURPOSE_NAME</code> 값을 골라 보세요</div>
+    <div class="row" id="ohe-btns"></div>
+    <div class="tw"><table id="ohe-table"></table></div>
+    <div class="note">왜 "Home purchase = 1, Refinancing = 2, Home improvement = 3"처럼 숫자를 붙이지 않나? 숫자를 붙이면 모델이 "3이 1보다 크다"는 <b>있지도 않은 크기 관계</b>를 배웁니다. 노트북 결과에서 <code>LOAN_PURPOSE_NAME_HOME_PURCHASE</code> 같은 컬럼이 보이는 이유가 이것입니다.</div>
+  </div>
+  <div class="grid2">
+    <div class="box"><h4>Snowflake ML 전처리기</h4><code>snowflake.ml.modeling.preprocessing.OneHotEncoder</code>는 scikit-learn과 같은 사용법이지만 <b>웨어하우스에서 실행</b>됩니다. 데이터가 커도 노트북 메모리를 쓰지 않습니다.</div>
+    <div class="box"><h4>결측치(NULL) 처리</h4>소득이 비어 있으면 소득으로 계산한 피처도 비게 됩니다. 노트북은 0으로 채웁니다. 실무에서는 평균·중앙값으로 채우거나 "비어 있음" 플래그를 따로 만들기도 합니다.</div>
+  </div>
+
+  <h3 id="s-prep-more" style="margin-top:22px">더 알아보기 · Snowflake ML이 제공하는 다른 전처리기</h3>
+  <p>노트북은 <code>OneHotEncoder</code>만 쓰지만, <code>snowflake.ml.modeling.preprocessing</code>과 <code>snowflake.ml.modeling.impute</code>에는 실무에서 자주 쓰는 전처리기가 더 있습니다. 모두 scikit-learn과 같은 <code>fit</code> / <code>transform</code> 사용법이고, <b>Snowpark DataFrame을 받아 웨어하우스에서 실행</b>됩니다.</p>
+  <div class="widget" id="w-prep">
+    <div class="wt">직접 보기 · 같은 소득 컬럼에 전처리기를 바꿔 적용해 보세요</div>
+    <div class="row" id="prep-btns"></div>
+    <div class="tw"><table id="prep-table"></table></div>
+    <div id="prep-desc" style="margin-top:6px"></div>
+    <div class="note">입력 6건은 설명용 예시이며, 마지막 350,000은 일부러 넣은 <b>이상치</b>입니다. 계산은 각 전처리기의 실제 공식 그대로입니다.</div>
+  </div>
+  <div class="tw"><table>
+    <tr><th>종류</th><th>전처리기</th><th>하는 일</th><th>언제 쓰나 (이 데이터로 치면)</th></tr>
+    <tr><td rowspan="4"><b>크기 맞추기</b><br>(스케일링)</td><td><code>StandardScaler</code></td><td>평균 0, 표준편차 1로 변환</td><td>소득(수만~수십만)과 비율(0~1)처럼 단위가 다른 숫자를 함께 쓸 때</td></tr>
+    <tr><td><code>MinMaxScaler</code></td><td>최솟값 0 ~ 최댓값 1로 변환</td><td>값의 범위를 고정하고 싶을 때 (신경망 입력 등)</td></tr>
+    <tr><td><code>RobustScaler</code></td><td>중앙값과 사분위 범위(IQR) 기준으로 변환</td><td>고소득 이상치가 있어도 나머지 값이 한쪽으로 뭉개지지 않게</td></tr>
+    <tr><td><code>MaxAbsScaler</code></td><td>절댓값 최대를 1로 나눔 (0은 0 그대로)</td><td>0이 많은 데이터의 0을 지키고 싶을 때</td></tr>
+    <tr><td rowspan="3"><b>범주 → 숫자</b><br>(인코딩)</td><td><code>OneHotEncoder</code></td><td>범주마다 0/1 컬럼 (노트북에서 사용)</td><td>대출 목적, 대출 유형처럼 순서 없는 범주</td></tr>
+    <tr><td><code>OrdinalEncoder</code></td><td>범주를 0, 1, 2… 정수로</td><td>순서가 있는 범주 (예: 신용등급 낮음&lt;보통&lt;높음), 또는 트리 모델에서 범주가 아주 많을 때</td></tr>
+    <tr><td><code>LabelEncoder</code></td><td>라벨(정답) 값을 0 ~ n−1로</td><td>정답이 "승인"/"거절" 같은 글자일 때</td></tr>
+    <tr><td rowspan="2"><b>구간 나누기</b></td><td><code>KBinsDiscretizer</code></td><td>연속 값을 k개 구간으로</td><td>소득을 저·중·고 구간으로 묶기</td></tr>
+    <tr><td><code>Binarizer</code></td><td>임계값 기준 0/1</td><td>"소득 6만 초과 여부" 같은 플래그 (노트북의 <code>HIGH_INCOME_FLAG</code>와 같은 발상)</td></tr>
+    <tr><td><b>행 단위</b></td><td><code>Normalizer</code></td><td>한 행의 벡터 길이를 1로</td><td>텍스트·임베딩처럼 "방향"이 중요한 데이터 (이 랩에는 잘 맞지 않음)</td></tr>
+    <tr><td rowspan="2"><b>결측치</b></td><td><code>SimpleImputer</code></td><td>평균·중앙값·최빈값·상수로 빈칸 채우기</td><td>노트북의 <code>fillna(0)</code> 대신 소득 결측을 <b>중앙값</b>으로</td></tr>
+    <tr><td><code>MissingIndicator</code> 등</td><td>"비어 있었음" 0/1 컬럼 만들기</td><td>비어 있다는 사실 자체가 신호일 때</td></tr>
+    <tr><td><b>묶어 쓰기</b></td><td><code>Pipeline</code></td><td>여러 전처리 + 모델을 한 객체로</td><td>학습과 예측에 <b>같은 순서·같은 기준값</b>을 강제 → Registry에 함께 등록 가능</td></tr>
+  </table></div>
+  <div class="grid2">
+    <div class="box"><h4>코드 모양 (OneHotEncoder와 같음)</h4><pre class="mono" style="margin:0;white-space:pre-wrap">from snowflake.ml.modeling.preprocessing import StandardScaler
+from snowflake.ml.modeling.impute import SimpleImputer
+
+imp = SimpleImputer(input_cols=["INCOME"], output_cols=["INCOME"], strategy="median")
+sc  = StandardScaler(input_cols=["INCOME", "LOAN_AMOUNT"],
+                     output_cols=["INCOME_S", "LOAN_AMOUNT_S"])
+
+imp.fit(train_df); sc.fit(imp.transform(train_df))   # 기준값은 학습 데이터로만 계산
+train_ready = sc.transform(imp.transform(train_df))
+test_ready  = sc.transform(imp.transform(test_df))    # 테스트·운영 데이터는 transform만</pre></div>
+    <div class="box"><h4>꼭 알아둘 두 가지</h4><b>① fit은 학습 데이터로만.</b> 평균·최솟값 같은 기준값을 테스트 데이터까지 보고 정하면 3장의 데이터 누수와 같은 문제가 됩니다.<br><br><b>② XGBoost 같은 트리 모델은 스케일링이 거의 필요 없습니다.</b> 트리는 "소득 &gt; 6만?"처럼 순서만 보기 때문입니다. 그래서 노트북은 원-핫 인코딩만 했습니다. 로지스틱 회귀·신경망·거리 기반 모델(KNN)에서는 스케일링이 중요합니다.</div>
+  </div>
+  <p style="font-size:14px;color:var(--muted)">출처: <a href="https://docs.snowflake.com/en/developer-guide/snowpark-ml/reference/latest/modeling">snowflake.ml.modeling API reference</a> (preprocessing · impute · pipeline). 문서에서 <code>IterativeImputer</code>, <code>KNNImputer</code>, <code>MissingIndicator</code>, <code>PolynomialFeatures</code>는 scikit-learn 클래스를 감싼 형태로 안내됩니다.</p>
+</section>
+
+<section id="s-split">
+  <h2><span class="no">5</span>학습 / 테스트 분할</h2>
+  <span class="where">셀 44~45 · <code>random_split([0.70, 0.30], seed=0)</code></span>
+  <div class="one">데이터의 70%로 공부(학습)하고, <b>한 번도 보지 않은 30%</b>로 시험(평가)한다.</div>
+  <p class="analogy"><b>비유</b>: 기출문제 70%로 공부하고 남은 30%로 모의고사를 봅니다. 공부한 문제로 시험을 보면 실력이 아니라 <b>암기력</b>을 재게 됩니다.</p>
+  <div class="row" style="margin:8px 0"><div style="flex:7;background:var(--sf-blue);color:#fff;border-radius:8px 0 0 8px;padding:8px;text-align:center">학습 70% — 모델이 규칙을 배움</div><div style="flex:3;background:var(--sf-navy);color:#fff;border-radius:0 8px 8px 0;padding:8px;text-align:center">테스트 30% — 성적 측정</div></div>
+  <p><code>seed=0</code>은 무작위로 나누되 <b>매번 같은 방식으로</b> 나누라는 뜻입니다. 그래야 다시 실행해도 같은 결과가 나오고, 두 모델을 공정하게 비교할 수 있습니다.</p>
+</section>
+
+<section id="s-xgb">
+  <h2><span class="no">6</span>모델과 XGBoost</h2>
+  <span class="where">셀 50~53 · <code>XGBClassifier(...).fit()</code></span>
+  <div class="one">XGBoost = <b>작은 결정 트리 여러 개</b>를 차례로 만들어, 앞 트리가 틀린 부분을 뒤 트리가 보완하게 하는 방식.</div>
+  <div class="grid2">
+    <div class="box"><h4>결정 트리 1개</h4><span class="mono">소득/대출 &gt; 0.3?</span><br>&nbsp;├ 예 → <span class="mono">구매 목적?</span> → 예: <b>1</b> / 아니오: 0<br>&nbsp;└ 아니오 → <b>0</b><br><span class="analogy">스무고개처럼 질문을 이어 가며 답을 정함</span></div>
+    <div class="box"><h4>부스팅 (XGBoost)</h4>트리 1이 대충 맞힘 → 트리 2가 트리 1의 오답을 집중 학습 → 트리 3이 남은 오답을 보완 … → 모든 트리의 의견을 합쳐 최종 예측</div>
+  </div>
+  <div class="tw"><table>
+    <tr><th>코드</th><th>의미</th></tr>
+    <tr><td><code>XGBClassifier(...)</code></td><td>"분류용 XGBoost 모델을 이 설정으로 만들 준비"</td></tr>
+    <tr><td><code>.fit(X_train, y_train)</code></td><td><b>학습</b>: 피처(X)와 정답(y)을 보여 주고 규칙을 찾게 함</td></tr>
+    <tr><td><code>.predict(X)</code></td><td><b>예측</b>: 새 피처를 넣으면 0/1을 돌려줌</td></tr>
+  </table></div>
+  <p>노트북의 XGBoost는 <b>오픈소스 그대로</b>입니다. Snowflake 전용 문법이 아니라 Container Runtime에 미리 설치된 일반 라이브러리를 씁니다.</p>
+</section>
+
+<section id="s-metric">
+  <h2><span class="no">7</span>평가 지표 · 혼동 행렬 · 정밀도 · 재현율 · F1</h2>
+  <span class="where">셀 54~55, 74~75 · <code>f1_score</code>, <code>precision_score</code>, <code>recall_score</code></span>
+  <div class="one">"얼마나 맞혔나"를 숫자로. 이 랩은 <b>F1</b>(0~1, 클수록 좋음)으로 모델을 비교한다.</div>
+  <p>정확도(accuracy)만 보면 안 되는 이유: 이 데이터는 약 <b>78%가 1(긍정)</b>입니다. 무조건 "1"이라고만 답하는 엉터리 모델도 정확도 78%가 나옵니다.</p>
+  <div class="box" style="margin:12px 0">
+    <h4>임계값(threshold)이란?</h4>
+    분류 모델은 먼저 신청 건마다 <b>"1일 확률" 점수(0~1)</b>를 내고, 그 점수가 <b>임계값 이상이면 1, 미만이면 0</b>으로 판정합니다. <code>predict()</code>는 기본 임계값 <b>0.5</b>로 잘라 준 결과이고, 점수 자체는 <code>predict_proba()</code>로 볼 수 있습니다.
+    <div class="grid2" style="margin-top:10px">
+      <div class="box"><h4>⬆ 임계값을 높이면</h4><b>확실한 것만 1</b>이라고 한다.<br>헛짚음(FP) ↓ → <b>정밀도 ↑</b><br>놓침(FN) ↑ → <b>재현율 ↓</b></div>
+      <div class="box"><h4>⬇ 임계값을 낮추면</h4><b>조금만 그럴듯해도 1</b>이라고 한다.<br>놓침(FN) ↓ → <b>재현율 ↑</b><br>헛짚음(FP) ↑ → <b>정밀도 ↓</b></div>
+    </div>
+  </div>
+  <div class="widget" id="w-cm">
+    <div class="wt">직접 보기 · 모델이 "1"이라고 판단하는 기준(임계값)을 바꿔 보세요</div>
+    <div class="row">임계값 <input type="range" id="cm-th" min="5" max="95" value="50"> <b id="cm-thv">0.50</b></div>
+    <div class="row" style="align-items:flex-start;gap:24px;margin-top:8px">
+      <div class="cm">
+        <div></div><div class="h">예측 1</div><div class="h">예측 0</div>
+        <div class="h">실제 1</div><div class="tp">맞음 (TP)<b id="cm-tp"></b></div><div class="fn">놓침 (FN)<b id="cm-fn"></b></div>
+        <div class="h">실제 0</div><div class="fp">헛짚음 (FP)<b id="cm-fp"></b></div><div class="tn">맞음 (TN)<b id="cm-tn"></b></div>
+      </div>
+      <div class="meters" style="flex:1">
+        <span>정확도</span><div class="bar"><i id="m-acc"></i></div><span id="v-acc"></span>
+        <span>정밀도</span><div class="bar"><i id="m-pre"></i></div><span id="v-pre"></span>
+        <span>재현율</span><div class="bar"><i id="m-rec"></i></div><span id="v-rec"></span>
+        <span><b>F1</b></span><div class="bar"><i id="m-f1" class="alt"></i></div><span id="v-f1"></span>
+      </div>
+    </div>
+    <div id="cm-say" style="margin-top:10px;font-weight:600"></div>
+    <div class="note">신청 1,000건 중 실제 1이 780건이라고 가정한 설명용 예시입니다(노트북 출력값 아님). 임계값을 아주 낮추면 "전부 1"에 가까워져 재현율은 1이 되지만 정밀도가 떨어집니다.</div>
+  </div>
+  <div class="tw"><table>
+    <tr><th>지표</th><th>질문</th><th>계산</th></tr>
+    <tr><td><b>정밀도 Precision</b></td><td>"1이라고 한 것 중 진짜 1은 얼마나?"</td><td>TP ÷ (TP + FP)</td></tr>
+    <tr><td><b>재현율 Recall</b></td><td>"진짜 1 중에 몇 개나 찾았나?"</td><td>TP ÷ (TP + FN)</td></tr>
+    <tr><td><b>F1</b></td><td>둘을 함께 본 균형 점수</td><td>2 × P × R ÷ (P + R)</td></tr>
+  </table></div>
+  <p>노트북은 이 지표를 <code>mv.set_metric()</code>으로 Model Registry 버전에 함께 저장합니다 → 나중에 버전끼리 비교할 수 있습니다.</p>
+  <div class="box">
+    <h4>실무에서는 임계값을 "어떤 실수가 더 비싼가"로 정합니다</h4>
+    기본값 0.5가 정답은 아닙니다. 정밀도와 재현율은 한쪽을 올리면 다른 쪽이 내려가므로, 비즈니스 비용을 보고 고릅니다.
+    <div class="tw"><table style="margin-top:8px">
+      <tr><th>상황</th><th>더 비싼 실수</th><th>임계값</th><th>우선 지표</th></tr>
+      <tr><td>대출 사기·부정 거래 탐지, 질병 검진</td><td><b>놓치는 것</b> (FN)</td><td>⬇ 낮춤</td><td>재현율</td></tr>
+      <tr><td>마케팅 문자·전화, 자동 승인</td><td><b>헛짚는 것</b> (FP) → 비용·민원</td><td>⬆ 높임</td><td>정밀도</td></tr>
+      <tr><td>둘 다 비슷하게 중요</td><td>—</td><td>F1이 가장 높은 지점</td><td>F1</td></tr>
+    </table></div>
+    <span style="color:var(--muted);font-size:14.5px">이 노트북은 임계값을 따로 정하지 않고 <code>predict()</code>의 기본 0.5를 그대로 씁니다.</span>
+  </div>
+</section>
+
+<section id="s-overfit">
+  <h2><span class="no">8</span>과적합(Overfitting)</h2>
+  <span class="where">셀 76 · "학습 점수에 비해 테스트 점수가 크게 떨어짐"</span>
+  <div class="one">학습 데이터를 <b>외워 버려서</b> 학습 점수는 높은데, 새 데이터(테스트)에서는 점수가 떨어지는 상태.</div>
+  <div class="widget" id="w-of">
+    <div class="wt">직접 보기 · 모델 복잡도(트리 깊이)를 올려 보세요</div>
+    <div class="row">트리 깊이 <input type="range" id="of-d" min="1" max="50" value="6"> <b id="of-dv">6</b> <span id="of-tag" class="pill"></span></div>
+    <svg class="chart" viewBox="0 0 560 220" id="of-svg" aria-label="train vs test score"></svg>
+    <div class="note">곡선 모양은 일반적인 경향을 그린 설명용 예시입니다. 노트북의 베이스 모델은 <code>max_depth=50</code>(오른쪽 끝)이라 학습 점수만 높고 테스트 점수가 낮게 나옵니다.</div>
+  </div>
+  <div class="grid2">
+    <div class="box"><h4>증상</h4>학습 F1 ≫ 테스트 F1 (차이가 큼)</div>
+    <div class="box"><h4>이 랩의 해결책</h4>트리 깊이·개수·학습률 같은 설정을 바꿔 가며 <b>테스트 점수가 좋은 조합</b>을 찾기 → 9장 HPO</div>
+  </div>
+</section>
+
+<section id="s-hpo">
+  <h2><span class="no">9</span>하이퍼파라미터 · HPO (Tuner)</h2>
+  <span class="where">셀 77~88 · <code>tune.Tuner</code>, <code>DataConnector</code></span>
+  <div class="one">하이퍼파라미터 = 학습 <b>전에 사람이 정하는</b> 모델 설정. HPO = 여러 설정을 자동으로 시도해 가장 좋은 것을 고르기.</div>
+  <div class="tw"><table>
+    <tr><th>하이퍼파라미터</th><th>쉬운 뜻</th><th>베이스 모델</th><th>HPO 탐색 범위</th></tr>
+    <tr><td><code>max_depth</code></td><td>트리 하나가 던질 수 있는 질문 수 (깊을수록 외우기 쉬움)</td><td>50</td><td>1 ~ 20</td></tr>
+    <tr><td><code>n_estimators</code></td><td>트리 개수</td><td>3</td><td>50 ~ 100</td></tr>
+    <tr><td><code>learning_rate</code></td><td>트리 하나가 결과를 얼마나 크게 바꾸나 (작을수록 신중)</td><td>0.75</td><td>0.01 ~ 0.1</td></tr>
+  </table></div>
+  <div class="widget">
+    <div class="wt">HPO가 하는 일 (노트북 설정: 8번 시도, 동시에 3개)</div>
+    <div class="row" id="hpo-trials"></div>
+    <div class="note">각 시도(trial)는 무작위로 고른 설정으로 모델을 학습하고 점수를 보고합니다(<code>RandomSearch</code>). Tuner가 시도들을 Container Runtime의 여러 워커에 <b>병렬로</b> 나눠 실행하고, 가장 좋은 모델을 돌려줍니다. 점수 막대는 설명용 예시입니다.</div>
+  </div>
+  <div class="grid2">
+    <div class="box"><h4>DataConnector</h4>병렬로 도는 여러 trial이 Snowflake 데이터를 각자 효율적으로 읽도록 연결해 주는 통로.</div>
+    <div class="box"><h4>Experiments</h4>베이스 / HPO 학습 실행의 설정·지표를 기록해 Snowsight에서 나란히 비교 (<b>AI &amp; ML » Experiments</b>).</div>
+  </div>
+</section>
+
+<section id="s-reg">
+  <h2><span class="no">10</span>Model Registry · 버전 · 태그 · default</h2>
+  <span class="where">셀 56~70, 88, 92~97 · <code>log_model()</code></span>
+  <div class="one">모델을 <b>파일이 아니라 Snowflake 객체</b>로 저장하고, 버전·지표·태그로 관리하는 곳. 권한도 Snowflake 롤로 관리.</div>
+  <div class="flow"><span class="st">모델 MORTGAGE_LENDING_MLOPS_V0</span><span class="ar">⊃</span><span class="st">버전 XGB_BASE <span class="pill">DEV</span></span><span class="st hl">버전 XGB_Optimized <span class="pill">PROD</span> ★ default</span></div>
+  <div class="tw"><table>
+    <tr><th><code>log_model()</code>이 함께 저장하는 것</th><th>왜</th></tr>
+    <tr><td>모델 자체 + 의존 패키지</td><td>어디서 불러도 같은 환경으로 실행</td></tr>
+    <tr><td>입력 시그니처 (피처 이름·타입·순서)</td><td>잘못된 입력을 막고 SQL 함수처럼 호출 가능</td></tr>
+    <tr><td>지표, 설명(comment)</td><td>버전끼리 비교, 감사</td></tr>
+    <tr><td>태그 (<code>DEV</code>, <code>PROD</code>) · default 버전</td><td>"지금 운영 중인 모델이 무엇인가"를 표시</td></tr>
+  </table></div>
+  <p class="analogy"><b>비유</b>: Git의 커밋(버전) + 태그(release) + main 브랜치(default)와 비슷합니다.</p>
+</section>
+
+<section id="s-infer">
+  <h2><span class="no">11</span>추론(Inference) 3가지 방식</h2>
+  <span class="where">셀 71~73, 110~122, 161~179</span>
+  <div class="one">추론 = 학습이 끝난 모델로 <b>새 데이터를 예측</b>하는 일. 어디서 계산하느냐에 따라 세 가지.</div>
+  <div class="tw"><table>
+    <tr><th>방식</th><th>호출</th><th>계산 위치</th><th>언제</th></tr>
+    <tr><td><b>웨어하우스 배치</b></td><td><code>mv.run(df)</code> 또는 SQL <code>MODEL(모델, 버전)!PREDICT(...)</code></td><td>웨어하우스</td><td>테이블 단위 예측, SQL 파이프라인·Dynamic Table</td></tr>
+    <tr><td><b>SPCS 서비스 (실시간)</b></td><td>REST API, <code>서비스!PREDICT(...)</code></td><td>컴퓨트 풀 (계속 실행)</td><td>외부 앱의 실시간 호출, GPU·대형 모델</td></tr>
+    <tr><td><b>SPCS 배치 작업</b></td><td><code>mv.run_batch(...)</code></td><td>컴퓨트 풀 (끝나면 정리)</td><td>대용량 일괄 예측</td></tr>
+  </table></div>
+  <p>핵심: 등록된 모델은 <b>SQL 함수처럼</b> 쓸 수 있습니다. 데이터 엔지니어가 Python 없이 SQL만으로 예측 결과를 테이블에 붙일 수 있습니다.</p>
+  <div class="ask"><b>비용 주의</b> · SPCS 서비스는 떠 있는 동안 계속 과금됩니다. 실습 마지막 셀에서 반드시 삭제합니다.</div>
+</section>
+
+<section id="s-shap">
+  <h2><span class="no">12</span>설명 가능성 · SHAP (Shapley 값)</h2>
+  <span class="where">셀 98~105 · <code>mv.run(..., function_name="explain")</code></span>
+  <div class="one">"왜 이 신청 건을 1이라고 예측했나?"를 <b>피처별 기여도</b>로 나눠 보여 주는 방법.</div>
+  <div class="widget" id="w-shap">
+    <div class="wt">한 신청 건의 설명 (노트북 셀 105의 1번 행 해석을 그림으로)</div>
+    <svg class="chart" viewBox="0 0 560 190" id="shap-svg" aria-label="shap waterfall"></svg>
+    <div class="note">오른쪽(+)은 예측을 1 쪽으로 올림, 왼쪽(−)은 0 쪽으로 내림. 한 행의 기여도를 모두 더하면 "이 건의 예측 − 평균 예측"이 됩니다. 값은 원시 출력(log-odds) 단위라 크기를 서로 비교하는 용도로 봅니다.</div>
+  </div>
+  <div class="grid2">
+    <div class="box"><h4>개별 설명 (로컬)</h4>행 하나의 피처별 + / − 기여도 → 고객 응대, 심사 근거</div>
+    <div class="box"><h4>전체 중요도 (글로벌)</h4>모든 행의 |기여도| 평균 → 이 모델은 <code>LOAN_PURPOSE_NAME_HOME_PURCHASE</code>와 소득·대출 규모 피처가 크고, <code>MONTH</code>·<code>DOTW</code>는 거의 0</div>
+  </div>
+</section>
+
+<section id="s-drift">
+  <h2><span class="no">13</span>Model Monitor · 드리프트 · PSI</h2>
+  <span class="where">Part 1 셀 106~132 · Part 2 섹션 6~7</span>
+  <div class="one">모델은 만든 날부터 낡는다. 들어오는 데이터가 <b>학습 때와 달라지면(드리프트)</b> 예측 품질이 떨어진다.</div>
+  <div class="widget" id="w-psi">
+    <div class="wt">직접 보기 · 새로 들어오는 신청자의 소득을 올려 보세요 (Part 2는 소득 2.5배를 주입)</div>
+    <div class="row">소득 배율 <input type="range" id="psi-k" min="100" max="300" value="100"> <b id="psi-kv">1.0×</b> → PSI <b id="psi-v"></b> <span id="psi-tag" class="pill"></span></div>
+    <svg class="chart" viewBox="0 0 560 200" id="psi-svg" aria-label="income distribution"></svg>
+    <div class="note">회색 = 학습 때(BASELINE) 소득 구간별 비율, 파랑 = 최근 들어온 데이터(SOURCE). 분포는 설명용 예시이며 PSI 계산식은 실제와 같습니다: Σ (현재% − 기준%) × ln(현재% ÷ 기준%).</div>
+  </div>
+  <div class="tw"><table>
+    <tr><th>PSI</th><th>해석</th><th>Part 2에서</th></tr>
+    <tr><td>&lt; 0.1</td><td class="ok">안정</td><td rowspan="3">Alert 조건: 최근 하루 <code>INCOME</code> PSI &gt; <b>0.2</b> → 알림 로그 + 재학습 DAG 실행</td></tr>
+    <tr><td>0.1 ~ 0.25</td><td class="wa">주의 (변화 있음)</td></tr>
+    <tr><td>&gt; 0.25</td><td class="ng">큰 변화</td></tr>
+  </table></div>
+  <div class="grid2">
+    <div class="box"><h4>Model Monitor가 보는 것</h4><b>SOURCE</b>(예측 로그) vs <b>BASELINE</b>(학습 데이터)를 일 단위로 비교: 성능(F1 등, 정답이 있을 때) · 예측 드리프트 · 피처 드리프트</div>
+    <div class="box"><h4>정답이 늦게 오는 경우</h4>실무에서는 정답(라벨)이 몇 주 뒤에 확정됩니다. 그동안은 성능 대신 <b>드리프트</b>로 먼저 이상 신호를 잡습니다.</div>
+  </div>
+
+  <h3 id="s-skew" style="margin-top:22px">Drift와 Skew는 어떻게 다른가요?</h3>
+  <div class="tw"><table>
+    <tr><th>용어</th><th>무엇을 비교하나</th><th>예시 (이 데이터)</th><th>Snowflake ML</th></tr>
+    <tr><td><b>Drift</b></td><td>시간에 따라 입력·예측 분포가 변함</td><td>올해 신청자 소득이 작년보다 높아짐</td><td class="ok">Model Monitor 드리프트 지표</td></tr>
+    <tr><td><b>① 분포 skew</b><br><small>training-serving skew</small></td><td><b>학습 데이터</b> vs <b>운영 입력</b>의 분포</td><td>학습 땐 소득 중앙값 6만, 운영에선 9만</td><td class="ok">가능 — <code>BASELINE</code>에 학습 데이터를 넣으면 드리프트 지표가 곧 이 skew (Part 1 노트북 설정)</td></tr>
+    <tr><td><b>② 피처 값 skew</b></td><td><b>같은 건(ID)</b>의 학습 때 피처 값 vs 예측 때 피처 값</td><td>학습 땐 <code>INCOME</code>이 원 단위, 예측 파이프라인은 천 원 단위</td><td class="wa">전용 기능 없음 — 분포가 비슷하면 드리프트로도 안 잡힘</td></tr>
+  </table></div>
+  <p>Model Monitor의 드리프트는 생성할 때 정한 <b>고정 BASELINE</b>과 비교합니다(지표: <code>POPULATION_STABILITY_INDEX</code>, <code>JENSEN_SHANNON</code>, <code>WASSERSTEIN</code>, <code>DIFFERENCE_OF_MEANS</code>). 그래서 BASELINE을 무엇으로 두느냐에 따라 drift를 보는지 ①번 skew를 보는지가 갈립니다. "지난주 대비 이번 주"처럼 움직이는 기준은 지원하지 않습니다.</p>
+  <div class="grid2">
+    <div class="box"><h4>② 피처 값 skew — 구조로 예방</h4>
+      <b>Feature Store 하나로</b>: 학습(<code>generate_dataset</code>)과 추론이 같은 Feature View를 쓰면 계산 코드가 한 벌이라 주원인이 사라짐<br>
+      <b>Pipeline 등록</b>: 전처리 + 모델을 Registry에 함께 등록 → 예측 때도 학습 때 기준값으로 변환<br>
+      <b>모델 시그니처</b>: 입력 컬럼 이름·타입·순서가 다르면 호출 단계에서 차단</div>
+    <div class="box"><h4>② 피처 값 skew — SQL로 탐지</h4>
+      <pre class="mono" style="margin:0;white-space:pre-wrap">SELECT COUNT(*) AS joined_rows,
+  AVG(IFF(ABS(t.INCOME - s.INCOME) > 1, 1, 0))
+    AS income_mismatch_rate
+FROM TRAIN_FEATURES t
+JOIN SCORING_LOG s USING (LOAN_ID);</pre>
+      → <b>Task</b>로 매일 실행 + <b>Alert</b>로 불일치율 임계값 (Part 2의 PSI Alert와 같은 구조). 범위·null 검사는 <b>Data Metric Function</b>을 예측 입력 테이블에 붙여 자동화.</div>
+  </div>
+  <div class="ask"><b>움직이는 기준이 필요하면</b> · 최근 기간을 BASELINE으로 한 모니터를 하나 더 만듭니다(BASELINE은 생성 시 고정되므로 바꾸려면 다시 생성). 또는 기간별 집계를 SQL로 직접 비교합니다.</div>
+  <p style="font-size:14px;color:var(--muted)">출처: <a href="https://docs.snowflake.com/en/developer-guide/snowflake-ml/model-registry/model-observability">ML Observability</a> · <a href="https://docs.snowflake.com/en/sql-reference/functions/model-monitor-drift-metric">MODEL_MONITOR_DRIFT_METRIC</a> · <a href="https://docs.snowflake.com/en/sql-reference/sql/create-model-monitor">CREATE MODEL MONITOR</a>. 문서에 "skew"라는 별도 기능·용어는 없습니다(2026-11-14 확인).</p>
+</section>
+
+<section id="s-mlops">
+  <h2><span class="no">14</span>MLOps 파이프라인 (Part 2)</h2>
+  <span class="where p2">Part 2 · <code>02_MLOPS_PIPELINE.ipynb</code></span>
+  <div class="one">Part 1에서 <b>손으로 한 번</b> 한 일을, <b>매일 자동으로</b> 반복하게 만드는 것.</div>
+  <div class="flow"><span class="st">PREPARE_DATA</span><span class="ar">→</span><span class="st">TRAIN_MODEL<br><small>ML Job</small></span><span class="ar">→</span><span class="st hl">EVALUATE_MODEL<br><small>분기</small></span><span class="ar">→</span><span class="st">PROMOTE_MODEL <small>더 좋으면</small> / KEEP_CURRENT</span><span class="ar">⇒</span><span class="st">BATCH_SCORE<br><small>Finalizer · 항상 실행</small></span></div>
+  <div class="tw"><table>
+    <tr><th>개념</th><th>쉬운 설명</th><th>이 랩에서</th></tr>
+    <tr><td><b>Task Graph (DAG)</b></td><td>순서와 조건이 있는 작업 묶음 (순환 없음)</td><td><code>MORTGAGE_RETRAIN_DAG</code>, 매일 09:00 KST</td></tr>
+    <tr><td><b>ML Job (<code>@remote</code>)</b></td><td>Python 함수를 컴퓨트 풀에서 실행</td><td>학습만 CPU 풀 <code>E2E_ML_CPU_POOL</code>에서</td></tr>
+    <tr><td><b>챔피언 / 챌린저</b></td><td>운영 모델 vs 새 후보를 <b>같은 시험지</b>로 비교</td><td>테스트 F1이 더 높을 때만 PROD 교체</td></tr>
+    <tr><td><b>분기 (Branch)</b></td><td>반환한 이름의 경로만 실행, 나머지는 Skip</td><td>PROMOTE 또는 KEEP</td></tr>
+    <tr><td><b>Finalizer</b></td><td>그래프가 어떻게 끝나든 마지막에 항상 실행</td><td>"오늘 예측은 언제나 현재 PROD 모델로"</td></tr>
+    <tr><td><b>Alert</b></td><td>조건 SQL이 결과를 내면 동작 SQL 실행</td><td>PSI &gt; 0.2 → 기록 + <code>EXECUTE TASK</code></td></tr>
+  </table></div>
+  <div class="flow"><span class="st">새 데이터</span><span class="ar">→</span><span class="st">예측 로그</span><span class="ar">→</span><span class="st">Model Monitor (PSI)</span><span class="ar">→</span><span class="st hl">Alert</span><span class="ar">→</span><span class="st">재학습 DAG</span><span class="ar">↺</span></div>
+</section>
+
+<section id="s-gloss">
+  <h2><span class="no">15</span>용어집 (실습 중 빠르게 찾기)</h2>
+  <div class="row" style="margin-bottom:8px"><input id="gl-q" type="search" placeholder="용어 검색 (예: F1, 시그니처, PSI)" style="width:min(420px,100%);padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit"></div>
+  <div class="tw"><table id="gl-t">
+    <tr><th>용어</th><th>한 줄 설명</th><th>자세히</th></tr>
+    <tr><td>피처 / 라벨</td><td>입력 값 / 맞히려는 정답</td><td><a href="#s-data">1장</a></td></tr>
+    <tr><td>Snowpark DataFrame</td><td>SQL로 바뀌어 웨어하우스에서 실행되는 DataFrame (지연 실행)</td><td><a href="#s-data">1장</a></td></tr>
+    <tr><td>Entity / Feature View</td><td>피처의 대상(키) / 등록된 피처 계산 로직</td><td><a href="#s-fs">2장</a></td></tr>
+    <tr><td>Dataset · spine</td><td>버전 있는 불변 학습 데이터 · 학습할 행 목록</td><td><a href="#s-pit">3장</a></td></tr>
+    <tr><td>데이터 누수 (leakage)</td><td>학습에 미래 정보가 섞이는 실수</td><td><a href="#s-pit">3장</a></td></tr>
+    <tr><td>원-핫 인코딩</td><td>범주를 0/1 컬럼 여러 개로 펼치기</td><td><a href="#s-ohe">4장</a></td></tr>
+    <tr><td>스케일링 (Standard / MinMax / Robust / MaxAbs)</td><td>숫자 컬럼의 크기·범위 맞추기 (트리 모델엔 거의 불필요)</td><td><a href="#s-prep-more">4장 더 알아보기</a></td></tr>
+    <tr><td>OrdinalEncoder · LabelEncoder</td><td>범주를 정수로 · 정답(라벨)을 정수로</td><td><a href="#s-prep-more">4장 더 알아보기</a></td></tr>
+    <tr><td>KBinsDiscretizer · Binarizer</td><td>연속 값을 구간으로 · 임계값으로 0/1</td><td><a href="#s-prep-more">4장 더 알아보기</a></td></tr>
+    <tr><td>SimpleImputer · Pipeline</td><td>결측치 채우기 · 전처리와 모델을 한 묶음으로</td><td><a href="#s-prep-more">4장 더 알아보기</a></td></tr>
+    <tr><td>학습/테스트 분할 · seed</td><td>공부용 70% / 시험용 30% · 재현 가능한 무작위</td><td><a href="#s-split">5장</a></td></tr>
+    <tr><td>결정 트리 · 부스팅</td><td>스무고개식 규칙 · 트리를 이어 붙여 오답 보완</td><td><a href="#s-xgb">6장</a></td></tr>
+    <tr><td>fit / predict</td><td>학습 / 예측</td><td><a href="#s-xgb">6장</a></td></tr>
+    <tr><td>정밀도 · 재현율 · F1</td><td>헛짚지 않기 · 놓치지 않기 · 둘의 균형</td><td><a href="#s-metric">7장</a></td></tr>
+    <tr><td>클래스 불균형</td><td>한쪽 정답이 훨씬 많음 (이 데이터 약 78:22)</td><td><a href="#s-metric">7장</a></td></tr>
+    <tr><td>과적합</td><td>학습 데이터만 외움 → 테스트 점수 하락</td><td><a href="#s-overfit">8장</a></td></tr>
+    <tr><td>하이퍼파라미터 · HPO · trial</td><td>사람이 정하는 설정 · 자동 탐색 · 한 번의 시도</td><td><a href="#s-hpo">9장</a></td></tr>
+    <tr><td>DataConnector</td><td>병렬 학습 워커가 Snowflake 데이터를 읽는 통로</td><td><a href="#s-hpo">9장</a></td></tr>
+    <tr><td>Experiment / run</td><td>학습 실행 기록 묶음 / 실행 1회</td><td><a href="#s-hpo">9장</a></td></tr>
+    <tr><td>모델 버전 · 태그 · default</td><td>Registry 안의 스냅샷 · DEV/PROD 표시 · 기본 호출 버전</td><td><a href="#s-reg">10장</a></td></tr>
+    <tr><td>시그니처</td><td>모델 입력·출력 컬럼의 이름·타입·순서</td><td><a href="#s-reg">10장</a></td></tr>
+    <tr><td>추론 · 배치 · 실시간</td><td>예측하기 · 테이블 단위로 · 요청마다 즉시</td><td><a href="#s-infer">11장</a></td></tr>
+    <tr><td>SHAP (Shapley 값)</td><td>피처별 예측 기여도</td><td><a href="#s-shap">12장</a></td></tr>
+    <tr><td>드리프트 · PSI · BASELINE / SOURCE</td><td>분포 변화 · 그 크기 · 기준 데이터 / 최근 데이터</td><td><a href="#s-drift">13장</a></td></tr>
+    <tr><td>Training-serving skew (분포 / 피처 값)</td><td>학습 vs 운영 분포 차이 / 같은 건의 피처 값 불일치</td><td><a href="#s-skew">13장 Drift vs Skew</a></td></tr>
+    <tr><td>Ray · 헤드/워커 노드 · scale_cluster</td><td>분산 실행 프레임워크 · 관리/실행 노드 · 노드 수 조절</td><td>Part 1 셀 134~160</td></tr>
+    <tr><td>Container Runtime · 컴퓨트 풀</td><td>ML 라이브러리가 든 실행 컨테이너 · 그것이 도는 VM 묶음</td><td><code>01_LAB_OVERVIEW</code> 3장</td></tr>
+    <tr><td>Task Graph · ML Job · Finalizer · Alert</td><td>작업 흐름 · 원격 Python 실행 · 항상 마지막 실행 · 조건부 동작</td><td><a href="#s-mlops">14장</a></td></tr>
+    <tr><td>챔피언 / 챌린저</td><td>운영 모델 / 새 후보</td><td><a href="#s-mlops">14장</a></td></tr>
+  </table></div>
+</section>
+
+<p style="color:var(--muted);font-size:14px">흐름 요약 슬라이드: <a href="01_LAB_OVERVIEW.html">01_LAB_OVERVIEW.html</a> · <a href="02_LAB_OVERVIEW.html">02_LAB_OVERVIEW.html</a> · 공식 문서: <a href="https://docs.snowflake.com/en/developer-guide/snowflake-ml/overview">Snowflake ML</a></p>
+</main>
+</div>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs = {}, text) => { const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; };
+  const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+  // ---------- navigation: highlight current section, ←/→ to move, T to hide TOC ----------
+  const secs = $$('main section'); const links = $$('nav a');
+  let cur = 0;
+  const mark = (i) => { cur = i; links.forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + secs[i].id));
+    secs.forEach((s, j) => s.classList.toggle('focus', j === i)); };
+  const io = new IntersectionObserver((es) => { es.forEach((e) => { if (e.isIntersecting) mark(secs.indexOf(e.target)); }); },
+    { rootMargin: '-35% 0px -60% 0px' });
+  secs.forEach((s) => io.observe(s));
+  document.addEventListener('keydown', (e) => {
+    if (e.target.matches('input, textarea')) return;
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); secs[Math.min(secs.length - 1, cur + 1)].scrollIntoView(); }
+    if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); secs[Math.max(0, cur - 1)].scrollIntoView(); }
+    if (e.key === 't' || e.key === 'T') { const n = $('#toc'); const hide = n.style.display !== 'none';
+      n.style.display = hide ? 'none' : ''; $('.layout').style.gridTemplateColumns = hide ? '1fr' : ''; }
+  });
+
+  // ---------- 3. point-in-time ----------
+  const pts = [[40, 180], [90, 260], [140, 230], [200, 210], [250, 240], [330, 520], [400, 560], [470, 600], [520, 580]];
+  const drawPit = (mode) => {
+    const g = $('#pit-pts'); g.innerHTML = '';
+    const used = pts.filter(([x]) => mode === 'leak' || x < 280);
+    pts.forEach(([x, v]) => { const on = mode === 'leak' || x < 280;
+      g.appendChild(el('circle', { cx: x, cy: 60, r: 7, fill: on ? '#29B5E8' : 'none', stroke: x < 280 ? '#29B5E8' : '#C0392B', 'stroke-width': 2 }));
+      g.appendChild(el('text', { x: x - 12, y: 44 }, v + 'k')); });
+    const avg = Math.round(used.reduce((s, [, v]) => s + v, 0) / used.length);
+    $('#pit-msg').innerHTML = mode === 'leak'
+      ? `평균 <b class="ng">${avg}k</b> — 신청 <b>이후</b>에 생긴 큰 대출까지 섞였습니다. 학습 땐 점수가 좋아 보이지만, 실제 예측 시점엔 이 값을 알 수 없어서 운영에서 성능이 무너집니다.`
+      : `평균 <b class="ok">${avg}k</b> — 신청 시점 <b>이전</b> 값만 사용. 예측할 때와 똑같은 조건으로 학습합니다.`;
+    $$('[data-pit]').forEach((b) => b.classList.toggle('on', b.dataset.pit === mode));
+  };
+  $$('[data-pit]').forEach((b) => b.addEventListener('click', () => drawPit(b.dataset.pit)));
+  drawPit('ok');
+
+  // ---------- 4. one-hot ----------
+  const cats = ['Home purchase', 'Refinancing', 'Home improvement'];
+  const drawOhe = (pick) => {
+    const cols = cats.map((c) => 'LOAN_PURPOSE_NAME_' + c.toUpperCase().replace(/ /g, '_'));
+    $('#ohe-table').innerHTML = '<tr><th>원래 값</th>' + cols.map((c) => `<th class="c"><code>${c}</code></th>`).join('') + '</tr>' +
+      `<tr><td><b>${pick}</b></td>` + cats.map((c) => `<td class="c">${c === pick ? '<b class="ok">1</b>' : '0'}</td>`).join('') + '</tr>';
+    $$('#ohe-btns button').forEach((b) => b.classList.toggle('on', b.textContent === pick));
+  };
+  cats.forEach((c) => { const b = document.createElement('button'); b.textContent = c; b.addEventListener('click', () => drawOhe(c)); $('#ohe-btns').appendChild(b); });
+  drawOhe(cats[0]);
+
+  // ---------- 4+. other Snowflake ML preprocessors on one income column ----------
+  const inc = [41000, 58000, 72000, null, 85000, 350000];
+  const vals = inc.filter((v) => v != null);
+  const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+  const std = Math.sqrt(vals.reduce((a, b) => a + (b - mean) ** 2, 0) / vals.length);
+  const sorted = [...vals].sort((a, b) => a - b);
+  const q = (p) => { const i = (sorted.length - 1) * p, lo = Math.floor(i), hi = Math.ceil(i); return sorted[lo] + (sorted[hi] - sorted[lo]) * (i - lo); };
+  const med = q(0.5), iqr = q(0.75) - q(0.25), mn = sorted[0], mx = sorted[sorted.length - 1];
+  const f2 = (x) => x.toFixed(2), won = (x) => x.toLocaleString('en-US');
+  const preps = {
+    StandardScaler: [(v) => f2((v - mean) / std), `(x − 평균) ÷ 표준편차. 평균 ${won(Math.round(mean))}, 표준편차 ${won(Math.round(std))}. 이상치 하나 때문에 평균·표준편차가 커져서 나머지 값이 모두 음수 쪽에 몰립니다.`],
+    MinMaxScaler: [(v) => f2((v - mn) / (mx - mn)), `(x − 최소) ÷ (최대 − 최소). 최대가 이상치(350,000)라서 일반 소득이 0~0.14 사이로 눌립니다.`],
+    RobustScaler: [(v) => f2((v - med) / iqr), `(x − 중앙값) ÷ IQR. 중앙값 ${won(med)}, IQR ${won(iqr)}. 이상치에 덜 흔들려서 일반 소득이 −1~1 근처에 고르게 퍼집니다.`],
+    MaxAbsScaler: [(v) => f2(v / Math.max(...vals.map(Math.abs))), `x ÷ |x|의 최댓값. 0은 0으로 남고 부호가 유지됩니다.`],
+    KBinsDiscretizer: [(v) => { const e1 = q(1 / 3), e2 = q(2 / 3); return v < e1 ? '0 (저)' : v < e2 ? '1 (중)' : '2 (고)'; }, `3개 구간(분위수 기준)으로 나눕니다. 숫자 크기 대신 "어느 구간인가"만 남습니다.`],
+    Binarizer: [(v) => (v > 60000 ? '1' : '0'), `threshold=60000. 초과면 1, 아니면 0. 노트북의 HIGH_INCOME_FLAG와 같은 발상입니다.`],
+  };
+  const imputeCell = '<b class="wa">NULL</b>';
+  const drawPrep = (name) => {
+    const [fn, desc] = preps[name];
+    $('#prep-table').innerHTML = '<tr><th>INCOME (원본)</th>' + inc.map((v) => `<td class="c">${v == null ? imputeCell : won(v)}</td>`).join('') + '</tr>' +
+      `<tr><th><code>${name}</code></th>` + inc.map((v) => `<td class="c">${v == null ? '<span style="color:var(--muted)">먼저 채워야 함</span>' : `<b>${fn(v)}</b>`}</td>`).join('') + '</tr>' +
+      `<tr><th><code>SimpleImputer</code><br><small>strategy="median"</small></th>` + inc.map((v) => `<td class="c">${v == null ? `<b class="ok">${won(med)}</b>` : won(v)}</td>`).join('') + '</tr>';
+    $('#prep-desc').innerHTML = desc;
+    $$('#prep-btns button').forEach((b) => b.classList.toggle('on', b.textContent === name));
+  };
+  Object.keys(preps).forEach((n) => { const b = document.createElement('button'); b.textContent = n; b.addEventListener('click', () => drawPrep(n)); $('#prep-btns').appendChild(b); });
+  drawPrep('StandardScaler');
+
+  // ---------- 7. confusion matrix (deterministic synthetic scores) ----------
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const gauss = () => { let u = 0, v = 0; while (!u) u = rnd(); while (!v) v = rnd(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+  const clip = (x) => Math.min(0.999, Math.max(0.001, x));
+  const pos = Array.from({ length: 780 }, () => clip(0.72 + 0.17 * gauss()));
+  const neg = Array.from({ length: 220 }, () => clip(0.45 + 0.2 * gauss()));
+  const pct = (x) => (x * 100).toFixed(0) + '%';
+  const drawCm = () => {
+    const th = +$('#cm-th').value / 100; $('#cm-thv').textContent = th.toFixed(2);
+    const tp = pos.filter((s) => s >= th).length, fn = 780 - tp, fp = neg.filter((s) => s >= th).length, tn = 220 - fp;
+    const acc = (tp + tn) / 1000, pre = tp + fp ? tp / (tp + fp) : 0, rec = tp / 780, f1 = pre + rec ? 2 * pre * rec / (pre + rec) : 0;
+    [['tp', tp], ['fn', fn], ['fp', fp], ['tn', tn]].forEach(([k, v]) => { $('#cm-' + k).textContent = v; });
+    [['acc', acc], ['pre', pre], ['rec', rec], ['f1', f1]].forEach(([k, v]) => { $('#m-' + k).style.width = pct(v); $('#v-' + k).textContent = v.toFixed(2); });
+    $('#cm-say').innerHTML = th > 0.55
+      ? `⬆ 임계값 ${th.toFixed(2)}: <b>확실한 것만 1</b>이라고 합니다. 헛짚음은 ${fp}건으로 줄지만, 진짜 1을 ${fn}건 놓칩니다.`
+      : th < 0.45
+        ? `⬇ 임계값 ${th.toFixed(2)}: <b>조금만 그럴듯해도 1</b>이라고 합니다. 놓침은 ${fn}건으로 줄지만, 헛짚음이 ${fp}건으로 늘어납니다.`
+        : `임계값 ${th.toFixed(2)}: 기본값(0.5) 근처입니다. <code>predict()</code>가 쓰는 기준입니다.`;
+  };
+  $('#cm-th').addEventListener('input', drawCm); drawCm();
+
+  // ---------- 8. overfitting curve ----------
+  const trainS = (d) => 0.62 + 0.37 * (1 - Math.exp(-d / 7));
+  const testS = (d) => 0.62 + 0.24 * (1 - Math.exp(-d / 3)) - 0.0042 * Math.max(0, d - 6) * 1.3;
+  const X = (d) => 50 + (d - 1) * (490 / 49), Y = (s) => 190 - (s - 0.55) * (170 / 0.45);
+  const svg = $('#of-svg');
+  const base = () => { svg.innerHTML = '';
+    svg.appendChild(el('line', { x1: 50, y1: 190, x2: 545, y2: 190, stroke: 'currentColor', opacity: .3 }));
+    svg.appendChild(el('line', { x1: 50, y1: 15, x2: 50, y2: 190, stroke: 'currentColor', opacity: .3 }));
+    svg.appendChild(el('text', { x: 50, y: 210 }, '단순 (얕은 트리)')); svg.appendChild(el('text', { x: 440, y: 210 }, '복잡 (깊은 트리)'));
+    svg.appendChild(el('text', { x: 4, y: 20 }, 'F1'));
+    for (const [f, color, name, yo] of [[trainS, '#29B5E8', '학습 점수', -8], [testS, '#B7791F', '테스트 점수', 16]]) {
+      let d = ''; for (let i = 1; i <= 50; i++) d += (i === 1 ? 'M' : 'L') + X(i).toFixed(1) + ' ' + Y(f(i)).toFixed(1);
+      svg.appendChild(el('path', { d, fill: 'none', stroke: color, 'stroke-width': 3 }));
+      svg.appendChild(el('text', { x: 470, y: Y(f(50)) + yo, fill: color, style: 'fill:' + color + ';font-weight:700' }, name)); }
+  };
+  const drawOf = () => {
+    const d = +$('#of-d').value; $('#of-dv').textContent = d; base();
+    svg.appendChild(el('line', { x1: X(d), y1: 15, x2: X(d), y2: 190, stroke: '#29B5E8', 'stroke-dasharray': '4 3' }));
+    for (const [f, c] of [[trainS, '#29B5E8'], [testS, '#B7791F']]) svg.appendChild(el('circle', { cx: X(d), cy: Y(f(d)), r: 6, fill: c }));
+    const gap = trainS(d) - testS(d), tag = $('#of-tag');
+    tag.textContent = d < 3 ? '과소적합: 둘 다 낮음' : gap > 0.12 ? '과적합: 학습만 높음' : '적당함';
+    tag.className = 'pill ' + (d < 3 ? 'wa' : gap > 0.12 ? 'ng' : 'ok');
+  };
+  $('#of-d').addEventListener('input', drawOf); drawOf();
+
+  // ---------- 9. HPO trials (8 trials, 3 at a time) ----------
+  const trials = [0.81, 0.84, 0.79, 0.86, 0.83, 0.88, 0.82, 0.85];
+  const best = trials.indexOf(Math.max(...trials));
+  $('#hpo-trials').innerHTML = trials.map((s, i) =>
+    `<div class="box" style="min-width:92px;text-align:center;${i === best ? 'border-color:#29B5E8;border-width:2px' : ''}">
+      <div style="font-size:12px;color:var(--muted)">묶음 ${Math.floor(i / 3) + 1} · trial ${i + 1}</div>
+      <div class="bar" style="margin:6px 0"><i style="width:${(s - 0.7) / 0.3 * 100}%"></i></div>
+      <b>${s.toFixed(2)}</b>${i === best ? ' ★' : ''}</div>`).join('');
+
+  // ---------- 12. SHAP (values from notebook cell 105, row 1) ----------
+  const shap = [['LOAN_PURPOSE_NAME_HOME_PURCHASE', 0.55], ['INCOME', -0.48], ['INCOME_LOAN_RATIO', -0.33], ['LOAN_AMOUNT', -0.23]];
+  const ss = $('#shap-svg'); const mid = 330, sc = 200;
+  ss.appendChild(el('line', { x1: mid, y1: 10, x2: mid, y2: 180, stroke: 'currentColor', opacity: .35 }));
+  shap.forEach(([n, v], i) => { const y = 22 + i * 40, w = Math.abs(v) * sc, c = v > 0 ? '#0E8A5F' : '#C0392B';
+    ss.appendChild(el('rect', { x: v > 0 ? mid : mid - w, y, width: w, height: 24, rx: 5, fill: c, opacity: .85 }));
+    ss.appendChild(el('text', { x: 6, y: y + 16 }, n));
+    ss.appendChild(el('text', { x: v > 0 ? mid + w + 6 : mid - w - 44, y: y + 16, style: 'font-weight:700' }, (v > 0 ? '+' : '') + v.toFixed(2))); });
+  ss.appendChild(el('text', { x: mid - 70, y: 196 }, '← 0 쪽으로    1 쪽으로 →'));
+
+  // ---------- 13. PSI on income (log-normal bins) ----------
+  const edges = [0, 30, 45, 60, 80, 110, 1e9];
+  const erf = (x) => { const t = 1 / (1 + 0.3275911 * Math.abs(x)); const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; };
+  const cdf = (x, med) => x <= 0 ? 0 : 0.5 * (1 + erf(Math.log(x / med) / (0.55 * Math.SQRT2)));
+  const dist = (med) => edges.slice(0, -1).map((a, i) => Math.max(1e-4, cdf(edges[i + 1], med) - cdf(a, med)));
+  const basePct = dist(58);
+  const labels = ['~30k', '30~45k', '45~60k', '60~80k', '80~110k', '110k~'];
+  const ps = $('#psi-svg');
+  const drawPsi = () => {
+    const k = +$('#psi-k').value / 100; $('#psi-kv').textContent = k.toFixed(1) + '×';
+    const curP = dist(58 * k);
+    const psi = curP.reduce((s, c, i) => s + (c - basePct[i]) * Math.log(c / basePct[i]), 0);
+    $('#psi-v').textContent = psi.toFixed(2);
+    const tag = $('#psi-tag'); tag.textContent = psi < 0.1 ? '안정' : psi <= 0.2 ? '주의' : 'Alert 발동 (> 0.2)';
+    tag.className = 'pill ' + (psi < 0.1 ? 'ok' : psi <= 0.2 ? 'wa' : 'ng');
+    ps.innerHTML = '';
+    ps.appendChild(el('line', { x1: 30, y1: 170, x2: 545, y2: 170, stroke: 'currentColor', opacity: .3 }));
+    labels.forEach((l, i) => { const x = 40 + i * 85, hb = basePct[i] * 300, hc = curP[i] * 300;
+      ps.appendChild(el('rect', { x, y: 170 - hb, width: 34, height: hb, fill: '#9CB8C4', opacity: .8, rx: 3 }));
+      ps.appendChild(el('rect', { x: x + 36, y: 170 - hc, width: 34, height: hc, fill: '#29B5E8', rx: 3 }));
+      ps.appendChild(el('text', { x: x + 2, y: 188 }, l)); });
+  };
+  $('#psi-k').addEventListener('input', drawPsi); drawPsi();
+
+  // ---------- 15. glossary search ----------
+  $('#gl-q').addEventListener('input', (e) => { const q = e.target.value.trim().toLowerCase();
+    $$('#gl-t tr').slice(1).forEach((tr) => { tr.style.display = !q || tr.textContent.toLowerCase().includes(q) ? '' : 'none'; }); });
+})();
+</script>
+</body>
+</html>
