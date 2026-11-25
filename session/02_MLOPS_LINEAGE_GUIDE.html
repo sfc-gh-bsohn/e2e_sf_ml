@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="snowflake-source" content="cortex-agent-authored" />
+<title>Part 2 MLOps 객체 · 리니지 가이드 · Snowflake ML 파트너 워크숍</title>
+<script type="application/json" id="snowflake-report-metadata">
+{
+  "generated": "2026-11-25",
+  "intent": "Visual lineage and object-relationship guide for Part 2 (02_MLOPS_PIPELINE.ipynb) so partner engineers can trace how incoming data, streams, DAG tasks, ML Jobs, Feature Store datasets, Model Registry, Model Monitor, and Alerts connect.",
+  "dataSources": [
+    { "type": "file", "path": "partner_lab/02_SETUP.sql" },
+    { "type": "file", "path": "partner_lab/02_MLOPS_PIPELINE.ipynb" },
+    { "type": "file", "path": "partner_lab/session/00_ML_CONCEPTS_GUIDE.html" }
+  ],
+  "sections": [
+    { "id": "s-map", "title": "전체 리니지 맵" },
+    { "id": "s-p1p2", "title": "Part 1 vs Part 2 객체" },
+    { "id": "s-ingest", "title": "새 데이터 유입과 Stream" },
+    { "id": "s-prep", "title": "학습 데이터 조립 (PREPARE_DATA)" },
+    { "id": "s-dag", "title": "DAG 6개 태스크와 분기" },
+    { "id": "s-score", "title": "배치 추론 (BATCH_SCORE)" },
+    { "id": "s-mon", "title": "운영 Model Monitor 구조" },
+    { "id": "s-loop", "title": "드리프트 → Alert 자동 재학습 루프" },
+    { "id": "s-inv", "title": "전체 객체 인벤토리" }
+  ],
+  "producerNotes": "Interactive simulators (stream offset, branch decision, drift loop) use representative numbers matching 02_MLOPS_PIPELINE.ipynb logic. Cell numbers are 1-based positions in 02_MLOPS_PIPELINE.ipynb (69 cells)."
+}
+</script>
+<style>
+  :root {
+    color-scheme: light dark;
+    --sf-blue: #29B5E8; --sf-mid: #11567F; --sf-navy: #003545; --sf-sky: #71D3DC;
+    --bg: light-dark(#F7FAFC, #0B1E26); --panel: light-dark(#FFFFFF, #10303D);
+    --text: light-dark(#0F2A36, #E6F3F8); --muted: light-dark(#5B7280, #9CB8C4);
+    --line: light-dark(#D3E3EA, #22495A); --soft: light-dark(#EEF6FA, #0F3442);
+    --good: light-dark(#0E8A5F, #4FD6A0); --bad: light-dark(#C0392B, #FF8A7A); --warn: light-dark(#B7791F, #F6C25B);
+    --purple: light-dark(#6B46C1, #B794F4);
+    --p1-bg: light-dark(#EDF2F7, #172B36); --p1-bd: light-dark(#94A3B8, #4A6A7A);
+    --p2-bg: light-dark(#E3F5FC, #123F52); --p2-bd: #29B5E8;
+    --mon-bg: light-dark(#FEF5E7, #382A12); --mon-bd: light-dark(#D69E2E, #F6C25B);
+    --ml-bg: light-dark(#F3EBFF, #291D42); --ml-bd: light-dark(#805AD5, #B794F4);
+    --good-bg: light-dark(#E6F7F0, #103A2B);
+    --bad-bg: light-dark(#FDECEB, #471E1B);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif;
+    background: var(--bg); color: var(--text); line-height: 1.6; font-size: 16.5px; }
+  code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.9em; }
+  main p code, main li code, main .box code, main .one code, main td code { overflow-wrap: anywhere; }
+  a { color: light-dark(#1d6fa5, #7dd3fc); }
+  .layout { display: grid; grid-template-columns: 255px minmax(0, 1fr); min-height: 100vh; }
+  nav { position: sticky; top: 0; height: 100vh; overflow-y: auto; padding: 22px 14px; border-right: 1px solid var(--line); background: var(--panel); }
+  nav .brand { font-weight: 800; font-size: 18px; margin-bottom: 4px; }
+  nav .brand span { color: var(--sf-blue); }
+  nav .hint { font-size: 12.5px; color: var(--muted); margin-bottom: 14px; }
+  nav .grp { font-size: 12px; font-weight: 700; color: var(--muted); margin: 14px 6px 4px; letter-spacing: .04em; }
+  nav a { display: block; padding: 5px 10px; border-radius: 8px; color: var(--text); text-decoration: none; font-size: 14.5px; }
+  nav a:hover { background: var(--soft); }
+  nav a.on { background: var(--sf-blue); color: #fff; font-weight: 650; }
+  main { padding: clamp(18px, 4vw, 44px); max-width: 1040px; width: 100%; box-sizing: border-box; min-width: 0; }
+  header.top h1 { margin: 0; font-size: clamp(26px, 3.8vw, 38px); letter-spacing: -0.01em; }
+  header.top h1 span { color: var(--sf-blue); }
+  header.top p { color: var(--muted); margin: 6px 0 0; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: clamp(18px, 3vw, 28px);
+    margin: 22px 0; scroll-margin-top: 16px; }
+  section.focus { border-color: var(--sf-blue); box-shadow: 0 6px 24px light-dark(rgba(41,181,232,.18), rgba(41,181,232,.15)); }
+  section h2 { margin: 0 0 4px; font-size: clamp(21px, 2.6vw, 27px); }
+  section h2 .no { color: var(--sf-blue); margin-right: 8px; }
+  .where { display: inline-block; font-size: 12.5px; color: #fff; background: var(--sf-mid); border-radius: 999px; padding: 2px 10px; margin: 2px 6px 10px 0; }
+  .where.p2 { background: var(--sf-navy); }
+  .where.setup { background: #334155; }
+  .one { font-size: 1.08em; font-weight: 650; border-left: 4px solid var(--sf-blue); padding: 7px 12px; background: var(--soft); border-radius: 0 10px 10px 0; margin: 10px 0 14px; }
+  .analogy { color: var(--muted); }
+  .analogy b { color: var(--text); }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(270px, 100%), 1fr)); gap: 14px; margin: 12px 0; }
+  .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 12px; margin: 12px 0; }
+  .grid2 > *, .grid3 > * { min-width: 0; }
+  .box { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--bg); }
+  .box h4 { margin: 0 0 6px; font-size: 15.5px; }
+  .box.hl { border-color: var(--sf-blue); background: var(--p2-bg); }
+  .tw { overflow-x: auto; margin: 10px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 14.5px; }
+  th, td { border: 1px solid var(--line); padding: 6px 10px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); font-weight: 650; }
+  td.c, th.c { text-align: center; }
+  .pill { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 12.5px; font-weight: 650; background: var(--soft); border: 1px solid var(--line); white-space: nowrap; }
+  .pill.p1 { background: var(--p1-bg); border-color: var(--p1-bd); }
+  .pill.p2 { background: var(--p2-bg); border-color: var(--p2-bd); color: light-dark(#0E5A7A, #7DD3FC); }
+  .pill.ml { background: var(--ml-bg); border-color: var(--ml-bd); color: var(--purple); }
+  .pill.mon { background: var(--mon-bg); border-color: var(--mon-bd); color: var(--warn); }
+  .pill.ok { background: var(--good-bg); border-color: var(--good); color: var(--good); }
+  .pill.ng { background: var(--bad-bg); border-color: var(--bad); color: var(--bad); }
+  .ok { color: var(--good); font-weight: 700; } .ng { color: var(--bad); font-weight: 700; } .wa { color: var(--warn); font-weight: 700; }
+  .widget { border: 1.5px dashed var(--sf-blue); border-radius: 14px; padding: 14px 16px; margin: 14px 0; background: var(--bg); }
+  .widget .wt { font-weight: 750; margin-bottom: 8px; }
+  .widget .note { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  input[type=range] { width: min(320px, 100%); accent-color: var(--sf-blue); }
+  button { font: inherit; font-size: 14px; border: 1px solid var(--sf-blue); background: var(--panel); color: var(--text); border-radius: 999px; padding: 4px 13px; cursor: pointer; transition: background .15s, color .15s; }
+  button.on, button:hover { background: var(--sf-blue); color: #fff; }
+  button.sec { border-color: var(--line); }
+  button.sec:hover, button.sec.on { background: var(--sf-mid); border-color: var(--sf-mid); color: #fff; }
+  .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
+  .flow .st { background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; font-weight: 600; font-size: 14.5px; }
+  .flow .st.hl { border-color: var(--sf-blue); background: var(--p2-bg); }
+  .flow .st.mon { border-color: var(--mon-bd); background: var(--mon-bg); }
+  .flow .st.ml { border-color: var(--ml-bd); background: var(--ml-bg); }
+  .flow .ar { color: var(--sf-blue); font-weight: 800; }
+  .kbd { font-family: ui-monospace, Menlo, monospace; font-size: 12px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; }
+  .ask { background: light-dark(#FFF7E6, #3A2E12); border: 1px solid light-dark(#F3D9A4, #6B5323); border-radius: 10px; padding: 9px 13px; margin-top: 12px; font-size: 14.5px; }
+  .ask b { color: var(--warn); }
+
+  /* Interactive Lineage SVG */
+  .svg-wrap { overflow-x: auto; margin: 10px 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 8px; }
+  svg.lineage { width: 100%; height: auto; display: block; user-select: none; }
+  svg.lineage#lineage-svg { min-width: 720px; }
+  svg.lineage .node { cursor: pointer; transition: opacity .2s; }
+  svg.lineage .node rect { rx: 9; stroke-width: 1.8; transition: stroke-width .15s, filter .15s; }
+  svg.lineage .node:hover rect { stroke-width: 2.8; }
+  svg.lineage .node.sel rect { stroke-width: 3.2; filter: drop-shadow(0 0 6px rgba(41,181,232,.55)); }
+  svg.lineage .node.dim, svg.lineage .edge.dim { opacity: .16; }
+  svg.lineage .edge { fill: none; stroke-width: 1.8; transition: opacity .2s, stroke-width .2s; }
+  svg.lineage .edge.hi { stroke-width: 2.8; }
+  svg.lineage text.nt { font-size: 11px; font-weight: 700; fill: var(--text); }
+  svg.lineage text.ns { font-size: 10px; fill: var(--muted); }
+  svg.lineage text.zone { font-size: 11px; font-weight: 750; fill: var(--muted); letter-spacing: .03em; }
+  svg.lineage text.elbl { font-size: 9.5px; font-weight: 650; fill: var(--muted); }
+  .inspector { margin-top: 10px; border: 1px solid var(--sf-blue); border-radius: 12px; padding: 12px 15px; background: var(--panel); }
+  .inspector .iname { font-weight: 800; font-size: 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .inspector .imeta { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; margin-top: 8px; font-size: 14px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 13px; color: var(--muted); margin-top: 8px; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1.5px solid; }
+
+  /* Schema diff chips */
+  .cols { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+  .col { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; padding: 2px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); }
+  .col.key { border-color: var(--sf-blue); background: var(--p2-bg); font-weight: 650; }
+  .col.drop { border-color: var(--bad); background: var(--bad-bg); color: var(--bad); text-decoration: line-through; }
+  .col.add { border-color: var(--good); background: var(--good-bg); color: var(--good); font-weight: 650; }
+
+  /* Stepper */
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 8px; margin: 8px 0 12px; }
+  .step-btn { text-align: left; border-radius: 10px; padding: 8px 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; }
+  .step-btn b { display: block; font-size: 12px; color: var(--sf-blue); }
+  .step-btn span { font-size: 13.5px; font-weight: 650; }
+  .step-btn.on { border-color: var(--sf-blue); background: var(--p2-bg); }
+  .step-btn.on b { color: light-dark(#0E5A7A, #7DD3FC); }
+
+  /* DAG task cards */
+  .dag-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 10px 0; }
+  .tcard { border: 1.5px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--panel); font-size: 13.5px; transition: opacity .2s, border-color .2s; }
+  .tcard .tt { font-weight: 750; font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+  .tcard.run { border-color: var(--good); background: var(--good-bg); }
+  .tcard.skip { opacity: .4; border-style: dashed; }
+  .tcard.fin { border-color: var(--sf-blue); background: var(--p2-bg); }
+
+  @media (max-width: 820px) { .layout { grid-template-columns: minmax(0, 1fr); } nav { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--line); } }
+  @media print { nav { display: none; } .layout { grid-template-columns: 1fr; } section { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<div class="layout">
+<nav id="toc">
+  <div class="brand">Part 2 <span>리니지 가이드</span></div>
+  <div class="hint"><span class="kbd">←</span> <span class="kbd">→</span> 섹션 이동 · <span class="kbd">T</span> 목차 숨기기</div>
+  <div class="grp">큰 그림</div>
+  <a href="#s-map">0. 전체 리니지 맵</a>
+  <a href="#s-p1p2">1. Part 1 vs Part 2 객체</a>
+  <div class="grp">데이터 유입 · 재학습</div>
+  <a href="#s-ingest">2. 새 데이터와 Stream</a>
+  <a href="#s-prep">3. 학습 데이터 조립</a>
+  <a href="#s-dag">4. DAG 6개 태스크 · 분기</a>
+  <a href="#s-score">5. 배치 추론 (Finalizer)</a>
+  <div class="grp">모니터링 · 자동화 루프</div>
+  <a href="#s-mon">6. 운영 Model Monitor</a>
+  <a href="#s-loop">7. 드리프트 → Alert 루프</a>
+  <div class="grp">빠르게 찾기</div>
+  <a href="#s-inv">8. 전체 객체 인벤토리</a>
+</nav>
+
+<main>
+<header class="top">
+  <h1>Part 2 MLOps · <span>객체 &amp; 리니지 가이드</span></h1>
+  <p><code>02_MLOPS_PIPELINE.ipynb</code> 실행 중 만들어지는 테이블·뷰·스트림·DAG·모델 버전·모니터·Alert의 관계를 한눈에 정리한 동반 가이드입니다. 셀 번호는 노트북 맨 위 셀을 1번으로 센 순서입니다.</p>
+</header>
+
+<!-- ==================== 0. FULL LINEAGE MAP ==================== -->
+<section id="s-map">
+  <h2><span class="no">0</span>한눈에 보는 전체 리니지 맵</h2>
+  <span class="where p2">Part 2 전체 · 22개 객체의 연결</span>
+  <div class="one">Part 2는 크게 <b>① 새 데이터 유입(Stream)</b> → <b>② 재학습·평가 DAG</b> → <b>③ 배치 추론 로그</b> → <b>④ 모니터링·Alert 자동 재학습</b>의 4개 고리가 하나의 순환 루프로 연결됩니다.</div>
+
+  <div class="widget">
+    <div class="wt">인터랙티브 리니지 맵 · 흐름 필터를 고르거나 각 박스를 클릭해 상세 입출력을 확인하세요</div>
+    <div class="row" id="map-filters">
+      <button data-f="all" class="on">전체 보기</button>
+      <button data-f="ingest">① 데이터 유입 · Stream</button>
+      <button data-f="train">② 재학습 · 평가 DAG</button>
+      <button data-f="score">③ 배치 추론 (Finalizer)</button>
+      <button data-f="monitor">④ 모니터 · Alert 루프</button>
+      <button data-f="p1">Part 1 재사용 객체만</button>
+    </div>
+
+    <div class="svg-wrap">
+      <svg class="lineage" id="lineage-svg" viewBox="0 0 1080 582" aria-label="Part 2 MLOps Lineage"></svg>
+    </div>
+
+    <div class="legend">
+      <span><i style="background:var(--p1-bg);border-color:var(--p1-bd)"></i> Part 1 기존 객체 (재사용)</span>
+      <span><i style="background:var(--p2-bg);border-color:var(--p2-bd)"></i> Part 2 테이블 · 뷰 · 스트림 · 태스크</span>
+      <span><i style="background:var(--ml-bg);border-color:var(--ml-bd)"></i> Snowflake ML 객체 (Dataset · Registry · Experiment)</span>
+      <span><i style="background:var(--mon-bg);border-color:var(--mon-bd)"></i> 모니터링 · Alert 자동화</span>
+    </div>
+
+    <div class="inspector" id="node-inspector">
+      <div class="iname">노드를 클릭해 보세요</div>
+      <div style="color:var(--muted);font-size:14px;margin-top:4px">위 다이어그램의 객체 박스를 클릭하면 생성 위치(셀), 역할, Upstream(읽는 객체), Downstream(쓰는 객체)을 보여 줍니다.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 1. PART 1 vs PART 2 ==================== -->
+<section id="s-p1p2">
+  <h2><span class="no">1</span>Part 1에서 가져온 것 vs Part 2에서 새로 만드는 것</h2>
+  <span class="where setup">02_SETUP.sql</span>
+  <span class="where p2">셀 6~11 · 환경 설정 &amp; 사전 확인</span>
+  <div class="one">Part 2는 Part 1의 <b>원본 데이터·Feature View·모델</b>을 그대로 이어받고, 그 위에 <b>자동화 전용 객체</b>(테이블 8, 뷰 1, 스트림 1, 스테이지 2, DAG, 모니터, Alert)를 얹습니다.</div>
+
+  <div class="grid2">
+    <div class="box">
+      <h4><span class="pill p1">Part 1 재사용</span> (읽기 · 새 버전 추가)</h4>
+      <ul style="margin:6px 0 0;padding-left:18px;font-size:14.5px">
+        <li><code>MORTGAGE_LENDING_DEMO_DATA</code> — 원본 대출 데이터</li>
+        <li><code>MORTGAGE_FEATURE_VIEW</code> (<code>V0</code>) — Managed Feature View</li>
+        <li><code>DEMO_MORTGAGE_LENDING_TRAIN_V0</code> — Baseline 생성 원본</li>
+        <li><code>DEMO_MORTGAGE_LENDING_TEST_V0</code> — 새 배치 시뮬레이션 샘플 원본</li>
+        <li><code>MORTGAGE_LENDING_MLOPS_V0</code> — Model Registry 모델 (여기에 <code>RT_...</code> 버전이 계속 쌓임)</li>
+      </ul>
+    </div>
+    <div class="box hl">
+      <h4><span class="pill p2">02_SETUP.sql + Part 2 신규</span></h4>
+      <ul style="margin:6px 0 0;padding-left:18px;font-size:14.5px">
+        <li><b>권한</b>: <code>E2E_ML_ROLE</code>에 <code>EXECUTE TASK</code>, <code>EXECUTE ALERT</code>, <code>SNOWFLAKE.ALERT_VIEWER</code></li>
+        <li><b>컴퓨트 풀</b>: <code>E2E_ML_CPU_POOL</code> (<code>CPU_X64_S</code>, 1~2노드, 5분 자동 정지) — 노트북 GPU 풀과 분리</li>
+        <li><b>스테이지 2개</b>: <code>MLOPS_DAG_STAGE</code>(태스크 코드), <code>MLOPS_JOB_STAGE</code>(ML Job 페이로드)</li>
+        <li><b>태그</b>: <code>PROD</code> (현재 운영 버전 표시)</li>
+        <li><b>데이터·로그·자동화</b>: 아래 2~7장에서 하나씩 분해</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="ask"><b>왜 <code>LAB_ROLE = "E2E_ML_ROLE"</code>로 통일하나요?</b> · Alert가 <code>EXECUTE TASK</code>를 실행할 때 <b>Alert 소유자 롤</b>로 DAG를 호출합니다. Part 1(모델·FV)과 Part 2(DAG·모니터·Alert)를 같은 롤이 소유해야 권한 오류 없이 끝까지 동작합니다.</div>
+</section>
+
+<!-- ==================== 2. INCOMING & STREAM ==================== -->
+<section id="s-ingest">
+  <h2><span class="no">2</span>새 데이터 유입과 Stream 오프셋</h2>
+  <span class="where p2">셀 12~14, 17, 32~34 · <code>simulate_new_batch()</code>, <code>MLOPS_INCOMING_STREAM</code></span>
+  <div class="one">새 데이터가 없을 때는 DAG가 <b>통째로 건너뛰고(SKIPPED)</b>, 새 데이터가 들어온 날만 재학습이 돌도록 <b>Append-Only Stream</b>을 문지기로 세웁니다.</div>
+
+  <div class="flow">
+    <span class="st">DEMO_MORTGAGE_LENDING_TEST_V0<br><small>Part 1 테스트 (샘플 원본)</small></span>
+    <span class="ar">→</span>
+    <span class="st hl">MLOPS_INCOMING_LOANS<br><small>append (LOAN_ID 신규 채번)</small></span>
+    <span class="ar">→</span>
+    <span class="st hl">MLOPS_INCOMING_STREAM<br><small>APPEND_ONLY = TRUE</small></span>
+    <span class="ar">→</span>
+    <span class="st">PREPARE_DATA 소비<br><small>→ MLOPS_INGEST_LOG 기록</small></span>
+  </div>
+
+  <div class="widget" id="w-stream">
+    <div class="wt">직접 해보기 · Stream 오프셋과 DAG 실행 조건(<code>SYSTEM$STREAM_HAS_DATA</code>) 시뮬레이터</div>
+    <div class="row">
+      <button id="st-add-norm">+ 정상 배치 추가 (2,000건)</button>
+      <button id="st-add-drift">+ 드리프트 배치 추가 (5,000건)</button>
+      <button id="st-run-dag" class="sec">▶ DAG 실행 시도</button>
+      <button id="st-reset" class="sec">초기화</button>
+    </div>
+    <div class="grid3" style="margin-top:12px">
+      <div class="box"><h4><code>MLOPS_INCOMING_LOANS</code></h4><div id="st-total" style="font-size:22px;font-weight:800">0 건</div><div style="font-size:13px;color:var(--muted)">누적 유입 행 수 (삭제 안 됨)</div></div>
+      <div class="box"><h4><code>MLOPS_INCOMING_STREAM</code></h4><div id="st-pending" style="font-size:22px;font-weight:800">0 건</div><div id="st-cond" style="font-size:13px"></div></div>
+      <div class="box"><h4>마지막 DAG 실행 결과</h4><div id="st-last" style="font-size:15px;font-weight:700">—</div><div id="st-log-cnt" style="font-size:13px;color:var(--muted)">INGEST_LOG 기록: 0건</div></div>
+    </div>
+    <div id="st-msg" class="note"></div>
+  </div>
+
+  <div class="grid2">
+    <div class="box"><h4><code>simulate_new_batch()</code>가 하는 일</h4>
+      1) <code>PART1_TEST_TABLE</code>에서 <code>n_rows</code>건 샘플링<br>
+      2) <code>drift=True</code>면 <code>INCOME × 2.5</code> 및 파생 피처(<code>INCOME_LOAN_RATIO</code>, <code>HIGH_INCOME_FLAG</code>) 재계산<br>
+      3) 기존 <code>MAX(LOAN_ID)</code>보다 큰 새 ID와 현재 시각(<code>TIMESTAMP</code>), <code>BATCH_ID</code>를 붙여 <code>MLOPS_INCOMING_LOANS</code>에 <b>append</b>
+    </div>
+    <div class="box"><h4>왜 <code>MLOPS_INGEST_LOG</code>에 INSERT하나요?</h4>
+      Snowflake Stream은 <b>단순 <code>SELECT</code>만으로는 비워지지 않고</b>, <code>INSERT</code>·<code>MERGE</code>처럼 결과를 다른 테이블에 저장하는 DML 트랜잭션 안에서 읽어야만 오프셋이 전진(비워짐)합니다. <code>PREPARE_DATA</code> 첫 줄의 <code>INSERT INTO MLOPS_INGEST_LOG SELECT ... FROM MLOPS_INCOMING_STREAM</code>으로 <b>배치 반영 이력 기록</b>과 <b>스트림 비우기</b>를 한 번에 처리합니다.
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 3. PREPARE_DATA LINEAGE ==================== -->
+<section id="s-prep">
+  <h2><span class="no">3</span>학습 데이터 조립 리니지 (<code>PREPARE_DATA</code>)</h2>
+  <span class="where p2">셀 17 · 웨어하우스 실행</span>
+  <div class="one">매 재학습마다 <b>Part 1 과거 데이터(Feature Store → 새 Dataset 버전)</b>와 <b>누적된 새 데이터(<code>MLOPS_INCOMING_LOANS</code>)</b>를 합쳐 새 학습/테스트 테이블을 만듭니다.</div>
+
+  <div class="svg-wrap">
+    <svg class="lineage" viewBox="0 0 920 265" aria-label="PREPARE_DATA data assembly">
+      <defs>
+        <marker id="ar-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#29B5E8"/>
+        </marker>
+      </defs>
+      <!-- Left: Part 1 sources -->
+      <rect x="14" y="18" width="215" height="52" rx="9" fill="var(--p1-bg)" stroke="var(--p1-bd)" stroke-width="1.8"/>
+      <text x="26" y="40" class="nt">MORTGAGE_FEATURE_VIEW</text>
+      <text x="26" y="57" class="ns">Part 1 · Managed FV (V0)</text>
+
+      <rect x="14" y="88" width="215" height="52" rx="9" fill="var(--p1-bg)" stroke="var(--p1-bd)" stroke-width="1.8"/>
+      <text x="26" y="110" class="nt">MORTGAGE_LENDING_DEMO_DATA</text>
+      <text x="26" y="127" class="ns">Part 1 · LOAN_PURPOSE, 라벨</text>
+
+      <rect x="14" y="184" width="215" height="58" rx="9" fill="var(--p2-bg)" stroke="var(--p2-bd)" stroke-width="1.8"/>
+      <text x="26" y="207" class="nt">MLOPS_INCOMING_LOANS</text>
+      <text x="26" y="224" class="ns">Part 2 · 누적 새 배치 (이미 전처리됨)</text>
+
+      <!-- Middle: Dataset + OHE -->
+      <rect x="280" y="34" width="225" height="62" rx="9" fill="var(--ml-bg)" stroke="var(--ml-bd)" stroke-width="1.8"/>
+      <text x="292" y="57" class="nt">MORTGAGE_PIPELINE_DATASET_V0</text>
+      <text x="292" y="74" class="ns">버전 = RT_YYYYMMDD_HHMMSS</text>
+      <text x="292" y="88" class="ns">Point-in-time 조인 스냅샷 (불변)</text>
+
+      <rect x="280" y="114" width="225" height="52" rx="9" fill="var(--soft)" stroke="var(--line)" stroke-width="1.6"/>
+      <text x="292" y="136" class="nt">OneHotEncoder + 시그니처 정렬</text>
+      <text x="292" y="153" class="ns">PROD 모델 입력 컬럼 순서에 맞춤</text>
+
+      <!-- Union + Split -->
+      <rect x="556" y="108" width="142" height="66" rx="9" fill="var(--p2-bg)" stroke="var(--p2-bd)" stroke-width="2"/>
+      <text x="568" y="132" class="nt">UNION ALL + fillna</text>
+      <text x="568" y="150" class="ns">random_split</text>
+      <text x="568" y="164" class="ns">80% / 20% (seed=42)</text>
+
+      <!-- Outputs -->
+      <rect x="742" y="54" width="164" height="56" rx="9" fill="var(--p2-bg)" stroke="var(--p2-bd)" stroke-width="1.8"/>
+      <text x="754" y="77" class="nt">MLOPS_TRAIN</text>
+      <text x="754" y="95" class="ns">80% · 매 실행 overwrite</text>
+
+      <rect x="742" y="148" width="164" height="56" rx="9" fill="var(--p2-bg)" stroke="var(--p2-bd)" stroke-width="1.8"/>
+      <text x="754" y="171" class="nt">MLOPS_TEST</text>
+      <text x="754" y="189" class="ns">20% · 매 실행 overwrite</text>
+
+      <!-- Arrows -->
+      <path d="M 229 44 L 278 58" class="edge" stroke="#29B5E8" marker-end="url(#ar-b)"/>
+      <path d="M 229 114 L 278 76" class="edge" stroke="#29B5E8" marker-end="url(#ar-b)"/>
+      <path d="M 392 96 L 392 112" class="edge" stroke="#29B5E8" marker-end="url(#ar-b)"/>
+      <path d="M 505 140 L 554 140" class="edge" stroke="#29B5E8" marker-end="url(#ar-b)"/>
+      <path d="M 229 213 L 528 213 L 554 156" class="edge" stroke="#29B5E8" marker-end="url(#ar-b)"/>
+      <path d="M 698 128 L 740 88" class="edge" stroke="#29B5E8" marker-end="url(#ar-b)"/>
+      <path d="M 698 152 L 740 174" class="edge" stroke="#29B5E8" marker-end="url(#ar-b)"/>
+    </svg>
+  </div>
+
+  <div class="grid2">
+    <div class="box"><h4>왜 <code>MLOPS_TRAIN</code> / <code>MLOPS_TEST</code>는 overwrite하나요?</h4>
+      실행별 학습 데이터 스냅샷은 불변 <b>Dataset 버전(<code>RT_...</code>)</b>이 보관합니다. <code>MLOPS_TRAIN</code>·<code>MLOPS_TEST</code>는 같은 실행 안에서 <code>PREPARE_DATA</code> → <code>TRAIN_MODEL</code> → <code>EVALUATE_MODEL</code>이 데이터를 주고받는 <b>작업용(staging) 테이블</b>입니다.
+    </div>
+    <div class="box"><h4>왜 PROD 모델 시그니처에 컬럼을 맞추나요?</h4>
+      새 배치에 특정 대출 목적 범주가 빠져 있으면 One-Hot 컬럼 하나가 사라질 수 있습니다. 현재 <code>default</code> 모델의 입력 시그니처를 읽어 빠진 컬럼은 0으로 채워야 기존 PROD 모델과 새 후보 모델을 <b>같은 <code>MLOPS_TEST</code>로 공정하게 비교</b>할 수 있습니다.
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 4. DAG 6 TASKS & BRANCH ==================== -->
+<section id="s-dag">
+  <h2><span class="no">4</span>Task Graph (DAG) 6개 태스크와 분기</h2>
+  <span class="where p2">셀 18~26 · <code>MORTGAGE_RETRAIN_DAG</code></span>
+  <div class="one">6개 태스크 중 <b>학습(<code>TRAIN_MODEL</code>)만 CPU 컴퓨트 풀의 ML Job</b>으로 돌고, 나머지 5개는 웨어하우스에서 실행됩니다.</div>
+
+  <div class="tw"><table>
+    <tr><th>순서</th><th>태스크 이름</th><th>유형</th><th>실행 환경</th><th>읽는 객체</th><th>쓰는 / 바꾸는 객체</th></tr>
+    <tr><td>루트 조건</td><td><code>MORTGAGE_RETRAIN_DAG</code></td><td>DAG 루트<br><small>매일 09:00 KST</small></td><td>Warehouse</td><td><code>MLOPS_INCOMING_STREAM</code><br><small><code>SYSTEM$STREAM_HAS_DATA</code></small></td><td>코드 패키지: <code>@MLOPS_DAG_STAGE</code></td></tr>
+    <tr><td>1</td><td><code>PREPARE_DATA</code></td><td>DAGTask</td><td><code>E2E_ML_WH</code></td><td><code>MLOPS_INCOMING_STREAM</code>, <code>MORTGAGE_FEATURE_VIEW</code>, <code>MORTGAGE_LENDING_DEMO_DATA</code>, <code>MLOPS_INCOMING_LOANS</code></td><td><code>MLOPS_INGEST_LOG</code> (append), <code>MORTGAGE_PIPELINE_DATASET_V0/&lt;run_id&gt;</code>, <code>MLOPS_TRAIN</code>, <code>MLOPS_TEST</code></td></tr>
+    <tr><td>2</td><td><code>TRAIN_MODEL</code></td><td>DAGTask<br><small><code>@remote</code> ML Job</small></td><td><code>E2E_ML_CPU_POOL</code><br><small>페이로드 <code>@MLOPS_JOB_STAGE</code></small></td><td><code>MLOPS_TRAIN</code>, <code>MLOPS_TEST</code> (via <code>DataConnector</code>)</td><td><code>MORTGAGE_LENDING_MLOPS_V0/&lt;run_id&gt;</code> (후보 등록 + 지표), <code>MORTGAGE_LENDING_PIPELINE_V0</code> (Experiment run)</td></tr>
+    <tr><td>3</td><td><code>EVALUATE_MODEL</code></td><td><b>DAGTaskBranch</b></td><td><code>E2E_ML_WH</code></td><td><code>MLOPS_TEST</code>, 현재 <code>default</code> 모델, <code>TRAIN_MODEL</code> 반환값</td><td><code>MLOPS_EVAL_LOG</code> (append) + 다음 태스크 이름 문자열 반환</td></tr>
+    <tr><td>4a</td><td><code>PROMOTE_MODEL</code></td><td>분기 경로 A</td><td><code>E2E_ML_WH</code></td><td><code>TRAIN_MODEL</code> 반환값(후보 버전명)</td><td><code>MORTGAGE_LENDING_MLOPS_V0</code>의 <code>default</code> 변경 + <code>PROD</code> 태그 갱신</td></tr>
+    <tr><td>4b</td><td><code>KEEP_CURRENT</code></td><td>분기 경로 B</td><td><code>E2E_ML_WH</code></td><td><code>TRAIN_MODEL</code> 반환값</td><td>변경 없음 (후보 버전은 감사·비교용으로 Registry에 유지)</td></tr>
+    <tr><td>5</td><td><code>BATCH_SCORE</code></td><td><b>Finalizer</b><br><small>항상 마지막 실행</small></td><td><code>E2E_ML_WH</code></td><td><code>MLOPS_INCOMING_LOANS</code>, <code>MLOPS_SCORING_LOG</code>, 현재 <code>default</code> 모델</td><td><code>MLOPS_SCORING_LOG</code> (미예측 행만 append)</td></tr>
+  </table></div>
+
+  <div class="widget" id="w-branch">
+    <div class="wt">직접 해보기 · 챔피언(PROD) vs 챌린저(후보) 분기 시뮬레이터</div>
+    <div class="row">
+      <span>PROD 테스트 F1: <b>0.8650</b></span>
+      <span style="margin-left:8px">후보 테스트 F1: <input type="range" id="br-cand" min="8400" max="8900" value="8620" style="width:200px"> <b id="br-cand-v">0.8620</b></span>
+      <span style="margin-left:8px"><code>min_improvement</code> = 0.0</span>
+    </div>
+    <div class="dag-row" id="br-cards">
+      <div class="tcard run"><div class="tt">1. PREPARE_DATA</div><div>Dataset + 학습/테스트</div></div>
+      <div class="tcard run"><div class="tt">2. TRAIN_MODEL</div><div>ML Job → 후보 RT_...</div></div>
+      <div class="tcard run"><div class="tt">3. EVALUATE_MODEL</div><div id="br-eval-res"></div></div>
+      <div class="tcard" id="tc-prom"><div class="tt">4a. PROMOTE_MODEL</div><div id="tc-prom-d"></div></div>
+      <div class="tcard" id="tc-keep"><div class="tt">4b. KEEP_CURRENT</div><div id="tc-keep-d"></div></div>
+      <div class="tcard fin"><div class="tt">5. BATCH_SCORE ★</div><div id="tc-fin-d"></div></div>
+    </div>
+    <div id="br-msg" class="note"></div>
+  </div>
+</section>
+
+<!-- ==================== 5. BATCH_SCORE ==================== -->
+<section id="s-score">
+  <h2><span class="no">5</span>배치 추론과 중복 방지 (<code>BATCH_SCORE</code>)</h2>
+  <span class="where p2">셀 21, 39, 49 · Finalizer 태스크</span>
+  <div class="one">승격되든 유지되든 <b>Finalizer는 항상 마지막에 실행</b>되어, 아직 예측하지 않은 새 대출 건만 현재 <code>default</code> 모델로 추론해 <code>MLOPS_SCORING_LOG</code>에 쌓습니다.</div>
+
+  <div class="grid2">
+    <div class="box">
+      <h4>중복 추론을 막는 방법 (<code>LEFT ANTI JOIN</code>)</h4>
+      <div class="flow" style="margin:8px 0">
+        <span class="st">MLOPS_INCOMING_LOANS</span>
+        <span class="ar">−</span>
+        <span class="st">MLOPS_SCORING_LOG<br><small>이미 있는 LOAN_ID</small></span>
+        <span class="ar">=</span>
+        <span class="st hl">미예측 행만 추론</span>
+      </div>
+      <p style="font-size:14px;color:var(--muted);margin:6px 0 0">그래서 드리프트 시뮬레이션(셀 49)에서 <code>batch_score(session)</code>을 노트북에서 직접 호출해도, 이전에 추론된 2,000건은 건너뛰고 새로 들어온 5,000건만 <code>MLOPS_SCORING_LOG</code>에 추가됩니다.</p>
+    </div>
+    <div class="box">
+      <h4><code>MLOPS_SCORING_LOG</code>에 추가되는 컬럼 3+1개</h4>
+      <div class="cols">
+        <span class="col key">LOAN_ID</span>
+        <span class="col key">TIMESTAMP</span>
+        <span class="col">피처 20+개</span>
+        <span class="col">MORTGAGERESPONSE</span>
+        <span class="col add">PREDICTION</span>
+        <span class="col add">BATCH_ID</span>
+        <span class="col add">MODEL_VERSION</span>
+        <span class="col add">SCORED_AT</span>
+      </div>
+      <p style="font-size:14px;color:var(--muted);margin:8px 0 0"><code>BATCH_ID</code>·<code>MODEL_VERSION</code>·<code>SCORED_AT</code>은 운영 추적용 메타데이터입니다. 바로 이 3개 컬럼 때문에 다음 장에서 <b>모니터 전용 뷰</b>가 필요해집니다.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ==================== 6. MODEL MONITOR ==================== -->
+<section id="s-mon">
+  <h2><span class="no">6</span>운영 Model Monitor와 View / Baseline 관계</h2>
+  <span class="where p2">셀 40~44 · <code>MORTGAGE_LENDING_PROD_MONITOR</code></span>
+  <div class="one">Model Monitor는 <b>SOURCE(운영 추론 로그)</b>와 <b>BASELINE(학습 기준 분포)</b>의 컬럼 구조가 일치해야 하므로, 메타데이터 3개 컬럼을 뺀 <b>뷰(<code>MLOPS_SCORING_LOG_MONITOR_V</code>)</b>를 다리로 놓습니다.</div>
+
+  <div class="grid2">
+    <div class="box">
+      <h4><span class="pill p2">SOURCE</span> <code>MLOPS_SCORING_LOG_MONITOR_V</code></h4>
+      <p style="font-size:14px;margin:4px 0"><code>SELECT * EXCLUDE (BATCH_ID, MODEL_VERSION, SCORED_AT) FROM MLOPS_SCORING_LOG</code></p>
+      <div class="cols">
+        <span class="col key">LOAN_ID</span>
+        <span class="col key">TIMESTAMP</span>
+        <span class="col">피처들</span>
+        <span class="col">MORTGAGERESPONSE</span>
+        <span class="col">PREDICTION</span>
+        <span class="col drop">BATCH_ID</span>
+        <span class="col drop">MODEL_VERSION</span>
+        <span class="col drop">SCORED_AT</span>
+      </div>
+      <p style="font-size:13.5px;color:var(--muted);margin:6px 0 0"><code>MLOPS_SCORING_LOG</code>에 새 행이 append되면 뷰에 즉시 반영되고, 모니터가 <code>REFRESH_INTERVAL = '1 minute'</code>마다 <code>1 day</code> 단위로 집계합니다.</p>
+    </div>
+    <div class="box">
+      <h4><span class="pill p1">BASELINE</span> <code>MLOPS_BASELINE</code></h4>
+      <p style="font-size:14px;margin:4px 0">Part 1 학습 데이터(<code>DEMO_MORTGAGE_LENDING_TRAIN_V0</code>)에 현재 <code>default</code> 모델의 <code>PREDICTION</code>을 붙여 생성</p>
+      <div class="cols">
+        <span class="col key">LOAN_ID</span>
+        <span class="col key">TIMESTAMP</span>
+        <span class="col">피처들</span>
+        <span class="col">MORTGAGERESPONSE</span>
+        <span class="col">PREDICTION</span>
+      </div>
+      <p style="font-size:13.5px;color:var(--muted);margin:6px 0 0">생성 시점에 고정되는 "정상 분포 기준선". 나중에 <code>INCOME</code>이 2.5배로 튀면 이 테이블 대비 PSI가 급등합니다.</p>
+    </div>
+  </div>
+
+  <div class="tw"><table>
+    <tr><th>비교 항목</th><th>Part 1 모니터</th><th>Part 2 운영 모니터 (<code>MORTGAGE_LENDING_PROD_MONITOR</code>)</th></tr>
+    <tr><td><b>목적</b></td><td>Part 1에서 학습 직후 테스트 데이터로 모니터링 기능 체험</td><td>MLOps 파이프라인의 <b>실제 배치 추론 로그</b>를 지속 감시하고 Alert와 연동</td></tr>
+    <tr><td><b>SOURCE</b></td><td>Part 1 정적 예측 테이블</td><td><code>MLOPS_SCORING_LOG_MONITOR_V</code> (새 배치가 계속 유입됨)</td></tr>
+    <tr><td><b>BASELINE</b></td><td>Part 1 학습 예측 테이블</td><td><code>MLOPS_BASELINE</code> (Part 1 학습 데이터 + 현재 PROD 예측)</td></tr>
+    <tr><td><b>연결된 자동화</b></td><td>없음 (시각적 확인용)</td><td><code>MORTGAGE_DRIFT_ALERT</code>가 <code>MODEL_MONITOR_DRIFT_METRIC()</code>으로 PSI 조회</td></tr>
+  </table></div>
+</section>
+
+<!-- ==================== 7. DRIFT -> ALERT LOOP ==================== -->
+<section id="s-loop">
+  <h2><span class="no">7</span>드리프트 → Alert → 자동 재학습 폐루프</h2>
+  <span class="where p2">셀 45~63 · <code>MORTGAGE_DRIFT_ALERT</code></span>
+  <div class="one">노트북 섹션 7은 <b>드리프트 주입 → 모니터 감지 → Alert 발동 → DAG 자동 재학습</b>이 사람 손 없이 이어지는 과정을 6단계로 증명합니다.</div>
+
+  <div class="widget" id="w-loop">
+    <div class="wt">단계별 추적 · 각 단계를 클릭해 어떤 객체가 읽히고 쓰이는지 확인하세요</div>
+    <div class="steps" id="loop-steps"></div>
+    <div class="box hl" id="loop-detail"></div>
+  </div>
+
+  <div class="ask"><b>가장 자주 헷갈리는 질문</b> · "Alert가 <code>EXECUTE TASK MORTGAGE_RETRAIN_DAG</code>를 호출했는데, 루트 조건 <code>SYSTEM$STREAM_HAS_DATA</code>는 왜 통과하나요?"<br>
+  → 1단계에서 <code>simulate_new_batch(5000, drift=True)</code>가 <code>MLOPS_INCOMING_LOANS</code>에 5,000건을 추가했을 때 <b>Stream에 5,000건이 쌓였고</b>, 2단계의 <code>batch_score(session)</code>은 테이블만 읽지 Stream을 소비하지 않았습니다! 따라서 Alert가 DAG를 깨우는 순간 Stream이 비어 있지 않아 <code>PREPARE_DATA</code>부터 끝까지 정상 실행됩니다.</div>
+</section>
+
+<!-- ==================== 8. OBJECT INVENTORY ==================== -->
+<section id="s-inv">
+  <h2><span class="no">8</span>Part 2 전체 객체 인벤토리 (빠르게 찾기)</h2>
+  <div class="row" style="margin-bottom:10px">
+    <input id="inv-q" type="search" placeholder="객체명·역할 검색 (예: STREAM, MONITOR, LOG, POOL)" style="width:min(360px,100%);padding:6px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit">
+    <div class="row" id="inv-cats"></div>
+  </div>
+  <div class="tw"><table id="inv-t">
+    <tr><th>객체명</th><th>유형</th><th>출처</th><th>역할</th><th>주요 연결 (읽기 → 쓰기)</th></tr>
+  </table></div>
+  <p style="font-size:13.5px;color:var(--muted);margin-top:8px">정리(셀 66~69): 실습 종료 시 DAG 일시중지/삭제, Alert·Monitor 삭제, 선택적으로 Part 2 테이블 8개·Stream·<code>RT_...</code> 비-PROD 모델 버전 삭제. <code>E2E_ML_CPU_POOL</code>은 5분 후 자동 일시 중지되며 <code>02_SETUP.sql</code> 하단 SQL로 삭제 가능합니다.</p>
+</section>
+
+<p style="color:var(--muted);font-size:14px">함께 보기: <a href="00_ML_CONCEPTS_GUIDE.html">00_ML_CONCEPTS_GUIDE.html</a> (ML 개념 가이드) · <a href="02_LAB_OVERVIEW.html">02_LAB_OVERVIEW.html</a> (Part 2 모션 슬라이드) · <a href="01_LAB_OVERVIEW.html">01_LAB_OVERVIEW.html</a> (Part 1 개요)</p>
+</main>
+</div>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs = {}, text) => {
+    const e = document.createElementNS(NS, tag);
+    for (const k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    return e;
+  };
+
+  // ---------- Navigation (same pattern as 00_ML_CONCEPTS_GUIDE.html) ----------
+  const secs = $$('main section');
+  const links = $$('nav a');
+  let cur = 0;
+  const mark = (i) => {
+    cur = i;
+    links.forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + secs[i].id));
+    secs.forEach((s, j) => s.classList.toggle('focus', j === i));
+  };
+  const io = new IntersectionObserver((es) => {
+    es.forEach((e) => { if (e.isIntersecting) mark(secs.indexOf(e.target)); });
+  }, { rootMargin: '-30% 0px -62% 0px' });
+  secs.forEach((s) => io.observe(s));
+  document.addEventListener('keydown', (e) => {
+    if (e.target.matches('input, textarea')) return;
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); secs[Math.min(secs.length - 1, cur + 1)].scrollIntoView(); }
+    if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); secs[Math.max(0, cur - 1)].scrollIntoView(); }
+    if (e.key === 't' || e.key === 'T') {
+      const n = $('#toc');
+      const hide = n.style.display !== 'none';
+      n.style.display = hide ? 'none' : '';
+      $('.layout').style.gridTemplateColumns = hide ? '1fr' : '';
+    }
+  });
+
+  // ---------- 0. Interactive Full Lineage SVG ----------
+  const NODES = [
+    // Col 1: Part 1 reused sources (x=18, w=226)
+    { id: 'p1_src', x: 18, y: 42, w: 226, h: 48, kind: 'p1', groups: ['p1', 'train'],
+      title: 'MORTGAGE_LENDING_DEMO_DATA', sub: 'Part 1 원본 테이블',
+      cell: 'Part 1 (재사용)', role: '원본 대출 신청 데이터(LOAN_PURPOSE_NAME, MORTGAGERESPONSE 라벨 제공).',
+      up: ['Part 1 초기 적재'], down: ['PREPARE_DATA (spine 조인)'] },
+    { id: 'p1_fv', x: 18, y: 108, w: 226, h: 48, kind: 'p1', groups: ['p1', 'train'],
+      title: 'MORTGAGE_FEATURE_VIEW', sub: 'Part 1 Managed FV (V0)',
+      cell: 'Part 1 (재사용)', role: '피처 계산 로직이 등록된 Feature View. PREPARE_DATA가 새 Dataset 버전을 만들 때 참조.',
+      up: ['MORTGAGE_LENDING_DEMO_DATA'], down: ['MORTGAGE_PIPELINE_DATASET_V0'] },
+    { id: 'p1_test', x: 18, y: 214, w: 226, h: 48, kind: 'p1', groups: ['p1', 'ingest'],
+      title: 'DEMO_MORTGAGE_LENDING_TEST_V0', sub: 'Part 1 테스트 테이블',
+      cell: 'Part 1 (재사용)', role: 'simulate_new_batch()가 새 대출 신청 배치(정상 2,000 / 드리프트 5,000건)를 샘플링하는 원본.',
+      up: ['Part 1 split'], down: ['MLOPS_INCOMING_LOANS'] },
+    { id: 'p1_train', x: 18, y: 472, w: 226, h: 48, kind: 'p1', groups: ['p1', 'monitor'],
+      title: 'DEMO_MORTGAGE_LENDING_TRAIN_V0', sub: 'Part 1 학습 테이블',
+      cell: 'Part 1 (재사용)', role: '운영 모니터의 기준선(MLOPS_BASELINE)을 만들 때 사용하는 정상 학습 분포 원본.',
+      up: ['Part 1 split'], down: ['MLOPS_BASELINE'] },
+
+    // Col 2: Dataset + Incoming & Stream + Baseline (x=274, w=214)
+    { id: 'dataset', x: 274, y: 42, w: 214, h: 48, kind: 'ml', groups: ['train'],
+      title: 'MORTGAGE_PIPELINE_DATASET_V0', sub: '실행별 Dataset (RT_...)',
+      cell: '셀 17', role: 'Feature View에서 point-in-time 조인으로 매 실행마다 생성하는 불변 Dataset 버전.',
+      up: ['MORTGAGE_FEATURE_VIEW', 'MORTGAGE_LENDING_DEMO_DATA'], down: ['PREPARE_DATA'] },
+    { id: 'incoming', x: 274, y: 214, w: 214, h: 50, kind: 'p2', groups: ['ingest', 'train', 'score', 'monitor'],
+      title: 'MLOPS_INCOMING_LOANS', sub: '신규 대출 신청 (append)',
+      cell: '셀 13, 49', role: '새로 유입되는 대출 신청 배치 저장. PREPARE_DATA 학습 병합과 BATCH_SCORE 추론 입력 모두에 사용.',
+      up: ['DEMO_MORTGAGE_LENDING_TEST_V0'], down: ['MLOPS_INCOMING_STREAM', 'PREPARE_DATA', 'BATCH_SCORE'] },
+    { id: 'stream', x: 274, y: 286, w: 214, h: 48, kind: 'p2', groups: ['ingest', 'train', 'monitor'],
+      title: 'MLOPS_INCOMING_STREAM', sub: 'APPEND_ONLY Stream',
+      cell: '셀 13', role: 'MLOPS_INCOMING_LOANS의 새 INSERT 감지. DAG 루트 조건 SYSTEM$STREAM_HAS_DATA의 대상.',
+      up: ['MLOPS_INCOMING_LOANS'], down: ['MORTGAGE_RETRAIN_DAG (조건)', 'PREPARE_DATA (소비 → INGEST_LOG)'] },
+    { id: 'ingest_log', x: 274, y: 356, w: 214, h: 44, kind: 'p2', groups: ['ingest'],
+      title: 'MLOPS_INGEST_LOG', sub: '반영 배치 감사 로그',
+      cell: '셀 11, 17', role: 'PREPARE_DATA가 스트림을 소비하며 실행별 반영 배치(BATCH_ID, NUM_ROWS)를 기록.',
+      up: ['MLOPS_INCOMING_STREAM'], down: ['운영 감사 조회'] },
+    { id: 'baseline', x: 274, y: 472, w: 214, h: 50, kind: 'p2', groups: ['monitor'],
+      title: 'MLOPS_BASELINE', sub: '고정 기준 분포 (학습+예측)',
+      cell: '셀 41', role: 'Part 1 학습 데이터에 현재 PROD 예측을 붙여 만든 드리프트 비교 기준선.',
+      up: ['DEMO_MORTGAGE_LENDING_TRAIN_V0', 'Model Registry (default)'], down: ['MORTGAGE_LENDING_PROD_MONITOR (BASELINE)'] },
+
+    // Col 3: PREPARE / TRAIN_TEST / BATCH_SCORE / SCORING_LOG / MONITOR_V (x=520, w=174)
+    { id: 'prep', x: 520, y: 42, w: 174, h: 52, kind: 'p2', groups: ['train'],
+      title: '1. PREPARE_DATA', sub: 'WH · 병합 · 80/20 분할',
+      cell: '셀 17, 23', role: '스트림 소비 + Dataset 생성 + INCOMING 병합 → MLOPS_TRAIN(80%) / MLOPS_TEST(20%) overwrite.',
+      up: ['MLOPS_INCOMING_STREAM', 'MORTGAGE_PIPELINE_DATASET_V0', 'MLOPS_INCOMING_LOANS'],
+      down: ['MLOPS_INGEST_LOG', 'MLOPS_TRAIN / MLOPS_TEST', '2. TRAIN_MODEL'] },
+    { id: 'tr_te', x: 520, y: 120, w: 174, h: 46, kind: 'p2', groups: ['train'],
+      title: 'MLOPS_TRAIN / TEST', sub: '작업용 테이블 (overwrite)',
+      cell: '셀 17', role: '이번 실행의 학습(80%)과 공정 비교용 시험지(20%). TRAIN_MODEL과 EVALUATE_MODEL이 함께 읽음.',
+      up: ['1. PREPARE_DATA'], down: ['2. TRAIN_MODEL', '3. EVALUATE_MODEL'] },
+    { id: 'score', x: 520, y: 300, w: 174, h: 52, kind: 'p2', groups: ['score', 'monitor'],
+      title: '5. BATCH_SCORE ★', sub: 'Finalizer · 항상 마지막 실행',
+      cell: '셀 21, 23, 49', role: '현재 default 모델로 MLOPS_INCOMING_LOANS 중 미예측 행(LEFT ANTI JOIN)만 추론.',
+      up: ['MLOPS_INCOMING_LOANS', 'Model Registry (default)'], down: ['MLOPS_SCORING_LOG'] },
+    { id: 'score_log', x: 520, y: 374, w: 174, h: 48, kind: 'p2', groups: ['score', 'monitor'],
+      title: 'MLOPS_SCORING_LOG', sub: '배치 추론 결과 + 메타데이터',
+      cell: '셀 21', role: '예측값(PREDICTION)과 BATCH_ID, MODEL_VERSION, SCORED_AT을 누적(append).',
+      up: ['5. BATCH_SCORE'], down: ['MLOPS_SCORING_LOG_MONITOR_V', '5. BATCH_SCORE (중복 제외)'] },
+    { id: 'mon_v', x: 520, y: 472, w: 174, h: 50, kind: 'p2', groups: ['monitor'],
+      title: 'SCORING_LOG_MONITOR_V', sub: '메타 3컬럼 EXCLUDE 뷰',
+      cell: '셀 42', role: 'MLOPS_BASELINE과 스키마를 맞추기 위해 BATCH_ID·MODEL_VERSION·SCORED_AT을 제외한 뷰.',
+      up: ['MLOPS_SCORING_LOG'], down: ['MORTGAGE_LENDING_PROD_MONITOR (SOURCE)'] },
+
+    // Col 4: TRAIN / EVAL / PROMOTE / MONITOR (x=722, w=166)
+    { id: 'train', x: 722, y: 42, w: 166, h: 52, kind: 'p2', groups: ['train'],
+      title: '2. TRAIN_MODEL', sub: 'ML Job · E2E_ML_CPU_POOL',
+      cell: '셀 19, 23', role: '@remote ML Job으로 CPU 풀에서 XGBoost 학습 → 후보 버전 등록 + Experiment 기록.',
+      up: ['MLOPS_TRAIN / MLOPS_TEST', '@MLOPS_JOB_STAGE'],
+      down: ['MORTGAGE_LENDING_MLOPS_V0', 'MORTGAGE_LENDING_PIPELINE_V0', '3. EVALUATE_MODEL'] },
+    { id: 'eval', x: 722, y: 120, w: 166, h: 52, kind: 'p2', groups: ['train'],
+      title: '3. EVALUATE_MODEL', sub: 'Branch · PROD vs 후보 F1',
+      cell: '셀 20, 23', role: 'MLOPS_TEST로 현재 default(PROD)와 후보 F1을 비교해 PROMOTE_MODEL 또는 KEEP_CURRENT 선택.',
+      up: ['MLOPS_TEST', 'MORTGAGE_LENDING_MLOPS_V0 (default)'],
+      down: ['MLOPS_EVAL_LOG', '4. PROMOTE / KEEP'] },
+    { id: 'promote', x: 722, y: 198, w: 166, h: 52, kind: 'p2', groups: ['train'],
+      title: '4. PROMOTE / KEEP', sub: '분기 실행 (하나만 실행)',
+      cell: '셀 20, 23', role: '후보가 더 좋으면 default 버전 & PROD 태그 교체(PROMOTE_MODEL), 아니면 기존 유지(KEEP_CURRENT).',
+      up: ['3. EVALUATE_MODEL'], down: ['MORTGAGE_LENDING_MLOPS_V0 (default/PROD)'] },
+    { id: 'monitor', x: 722, y: 468, w: 166, h: 56, kind: 'mon', groups: ['monitor'],
+      title: 'PROD_MONITOR', sub: '1분 갱신 · 1일 집계 PSI',
+      cell: '셀 42', role: 'MORTGAGE_LENDING_PROD_MONITOR: SOURCE 뷰 vs BASELINE 비교로 INCOME PSI 등 드리프트 계산.',
+      up: ['SCORING_LOG_MONITOR_V', 'MLOPS_BASELINE', 'Model Registry'], down: ['MORTGAGE_DRIFT_ALERT'] },
+
+    // Col 5: Experiment / EVAL_LOG / Registry / DRIFT_ALERT / ALERT_LOG (x=914, w=148)
+    { id: 'exp', x: 914, y: 42, w: 148, h: 48, kind: 'ml', groups: ['train'],
+      title: 'PIPELINE Experiment', sub: '파라미터·지표 기록',
+      cell: '셀 19', role: 'MORTGAGE_LENDING_PIPELINE_V0: 재학습 실행별 하이퍼파라미터와 F1/Precision/Recall 기록.',
+      up: ['2. TRAIN_MODEL'], down: ['Snowsight Experiments 비교'] },
+    { id: 'eval_log', x: 914, y: 120, w: 148, h: 46, kind: 'p2', groups: ['train'],
+      title: 'MLOPS_EVAL_LOG', sub: '승격 결정 이력',
+      cell: '셀 11, 20', role: '실행별 PROD_TEST_F1, CANDIDATE_TEST_F1, DECISION(PROMOTE_MODEL/KEEP_CURRENT) 기록.',
+      up: ['3. EVALUATE_MODEL'], down: ['운영 감사 조회'] },
+    { id: 'registry', x: 914, y: 198, w: 148, h: 56, kind: 'ml', groups: ['p1', 'train', 'score', 'monitor'],
+      title: 'Model Registry', sub: 'MORTGAGE_LENDING_MLOPS_V0',
+      cell: 'Part 1 + 셀 19, 20', role: 'Part 1 모델에 RT_... 후보 버전이 추가되고, 승격 시 default와 PROD 태그가 갱신됨.',
+      up: ['2. TRAIN_MODEL', '4. PROMOTE_MODEL'],
+      down: ['3. EVALUATE_MODEL', '5. BATCH_SCORE', 'MLOPS_BASELINE', 'Model Monitor'] },
+    { id: 'alert', x: 914, y: 368, w: 148, h: 64, kind: 'mon', groups: ['monitor'],
+      title: 'DRIFT_ALERT', sub: 'PSI > 0.2 감지\n→ EXECUTE TASK',
+      cell: '셀 46, 55', role: 'MORTGAGE_DRIFT_ALERT: 최근 1일 INCOME PSI > 0.2이면 로그 기록 후 MORTGAGE_RETRAIN_DAG 자동 실행!',
+      up: ['PROD_MONITOR'], down: ['MLOPS_DRIFT_ALERT_LOG', 'MORTGAGE_RETRAIN_DAG (재학습 트리거!)'] },
+    { id: 'alert_log', x: 914, y: 472, w: 148, h: 48, kind: 'mon', groups: ['monitor'],
+      title: 'DRIFT_ALERT_LOG', sub: '알림 발동 이력',
+      cell: '셀 11, 46', role: 'MLOPS_DRIFT_ALERT_LOG: 발동 시각, PSI 값, 임계값, 실행 액션(EXECUTE TASK) 기록.',
+      up: ['MORTGAGE_DRIFT_ALERT'], down: ['운영 알림 감사'] },
+  ];
+
+  const EDGES = [
+    ['p1_src', 'dataset', 'train'], ['p1_fv', 'dataset', 'train'], ['dataset', 'prep', 'train'],
+    ['p1_test', 'incoming', 'ingest'], ['incoming', 'stream', 'ingest'], ['stream', 'ingest_log', 'ingest'],
+    ['stream', 'prep', 'train'], ['incoming', 'prep', 'train'],
+    ['prep', 'tr_te', 'train'], ['prep', 'train', 'train'], ['tr_te', 'train', 'train'], ['tr_te', 'eval', 'train'],
+    ['train', 'exp', 'train'], ['train', 'registry', 'train'], ['train', 'eval', 'train'],
+    ['eval', 'eval_log', 'train'], ['eval', 'promote', 'train'], ['promote', 'registry', 'train'],
+    ['registry', 'eval', 'train'],
+    ['incoming', 'score', 'score'], ['registry', 'score', 'score'], ['score', 'score_log', 'score'],
+    ['score_log', 'mon_v', 'monitor'], ['p1_train', 'baseline', 'monitor'],
+    ['baseline', 'monitor', 'monitor'], ['mon_v', 'monitor', 'monitor'],
+    ['monitor', 'alert', 'monitor'], ['alert', 'alert_log', 'monitor'],
+    ['alert', 'prep', 'monitor', true], // feedback loop!
+  ];
+
+  const svg = $('#lineage-svg');
+  const styleByKind = {
+    p1: ['var(--p1-bg)', 'var(--p1-bd)'],
+    p2: ['var(--p2-bg)', 'var(--p2-bd)'],
+    ml: ['var(--ml-bg)', 'var(--ml-bd)'],
+    mon: ['var(--mon-bg)', 'var(--mon-bd)'],
+  };
+  const byId = Object.fromEntries(NODES.map((n) => [n.id, n]));
+
+  // Defs + zone backdrops
+  const defs = el('defs');
+  [['ar-std', '#29B5E8'], ['ar-loop', '#D69E2E']].forEach(([id, color]) => {
+    const m = el('marker', { id, viewBox: '0 0 10 10', refX: 8, refY: 5, markerWidth: 6, markerHeight: 6, orient: 'auto-start-reverse' });
+    m.appendChild(el('path', { d: 'M 0 1 L 10 5 L 0 9 z', fill: color }));
+    defs.appendChild(m);
+  });
+  svg.appendChild(defs);
+
+  // Subtle zone frames
+  const zones = [
+    [10, 14, 242, 524, 'Part 1 기존 자산'],
+    [264, 188, 234, 224, '① 새 데이터 · Stream'],
+    [508, 14, 562, 250, '② 재학습 · 평가 DAG (MORTGAGE_RETRAIN_DAG)'],
+    [508, 274, 198, 160, '③ 배치 추론 (Finalizer)'],
+    [264, 444, 806, 94, '④ 운영 모니터링 · Alert 자동 재학습 루프'],
+  ];
+  zones.forEach(([x, y, w, h, label]) => {
+    svg.appendChild(el('rect', { x, y, width: w, height: h, rx: 12, fill: 'none', stroke: 'var(--line)', 'stroke-dasharray': '5 4' }));
+    svg.appendChild(el('text', { x: x + 10, y: y + 16, class: 'zone' }, label));
+  });
+
+  // Draw edges
+  const edgeEls = [];
+  EDGES.forEach(([a, b, grp, isLoop]) => {
+    const na = byId[a], nb = byId[b];
+    let d;
+    if (isLoop) {
+      // Feedback loop from DRIFT_ALERT top around right & top edge back to PREPARE_DATA
+      d = `M ${na.x + na.w / 2} ${na.y} L ${na.x + na.w / 2} 320 L 1074 320 L 1074 8 L 607 8 L 607 ${nb.y}`;
+    } else if (a === 'stream' && b === 'prep') {
+      d = `M ${na.x + na.w} ${na.y + na.h / 2} L 502 ${na.y + na.h / 2} L 502 ${nb.y + nb.h - 10} L ${nb.x} ${nb.y + nb.h - 10}`;
+    } else {
+      const ax = na.x + na.w / 2, ay = na.y + na.h / 2;
+      const bx = nb.x + nb.w / 2, by = nb.y + nb.h / 2;
+      let x1 = ax, y1 = ay, x2 = bx, y2 = by;
+      if (Math.abs(bx - ax) > Math.abs(by - ay)) {
+        x1 = bx > ax ? na.x + na.w : na.x;
+        x2 = bx > ax ? nb.x : nb.x + nb.w;
+      } else {
+        y1 = by > ay ? na.y + na.h : na.y;
+        y2 = by > ay ? nb.y : nb.y + nb.h;
+      }
+      const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+      d = Math.abs(bx - ax) > Math.abs(by - ay)
+        ? `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`
+        : `M ${x1} ${y1} C ${x1} ${my}, ${x2} ${my}, ${x2} ${y2}`;
+    }
+    const p = el('path', {
+      d, class: 'edge', 'data-a': a, 'data-b': b, 'data-grp': grp,
+      stroke: isLoop ? '#D69E2E' : '#29B5E8',
+      'stroke-dasharray': isLoop ? '6 4' : '',
+      'marker-end': isLoop ? 'url(#ar-loop)' : 'url(#ar-std)',
+    });
+    svg.appendChild(p);
+    edgeEls.push(p);
+  });
+  svg.appendChild(el('text', { x: 640, y: 562, class: 'elbl' }, '노란 점선: Alert 조건(PSI > 0.2) 충족 시 EXECUTE TASK로 DAG 자동 재학습 실행'));
+
+  // Draw nodes
+  const nodeEls = {};
+  NODES.forEach((n) => {
+    const g = el('g', { class: 'node', 'data-id': n.id });
+    const [fill, stroke] = styleByKind[n.kind];
+    g.appendChild(el('rect', { x: n.x, y: n.y, width: n.w, height: n.h, fill, stroke }));
+    g.appendChild(el('text', { x: n.x + 10, y: n.y + 20, class: 'nt' }, n.title));
+    n.sub.split('\n').forEach((line, idx) => {
+      g.appendChild(el('text', { x: n.x + 10, y: n.y + 36 + idx * 13, class: 'ns' }, line));
+    });
+    g.addEventListener('click', () => selectNode(n.id));
+    svg.appendChild(g);
+    nodeEls[n.id] = g;
+  });
+
+  const kindLabel = { p1: ['Part 1 기존', 'p1'], p2: ['Part 2 객체', 'p2'], ml: ['Snowflake ML', 'ml'], mon: ['모니터링 · Alert', 'mon'] };
+  const selectNode = (id) => {
+    const n = byId[id];
+    Object.values(nodeEls).forEach((g) => g.classList.toggle('sel', g.dataset.id === id));
+    edgeEls.forEach((e) => e.classList.toggle('hi', e.dataset.a === id || e.dataset.b === id));
+    const [kl, kc] = kindLabel[n.kind];
+    $('#node-inspector').innerHTML = `
+      <div class="iname"><code>${n.title}</code> <span class="pill ${kc}">${kl}</span> <span class="pill">${n.cell}</span></div>
+      <div style="margin-top:6px;font-size:14.5px">${n.role}</div>
+      <div class="imeta">
+        <div><b>Upstream (입력)</b><br><span style="color:var(--muted)">${n.up.join(' · ')}</span></div>
+        <div><b>Downstream (출력/영향)</b><br><span style="color:var(--muted)">${n.down.join(' · ')}</span></div>
+      </div>`;
+  };
+
+  const applyFilter = (f) => {
+    $$('#map-filters button').forEach((b) => b.classList.toggle('on', b.dataset.f === f));
+    NODES.forEach((n) => {
+      const show = f === 'all' || n.groups.includes(f);
+      nodeEls[n.id].classList.toggle('dim', !show);
+    });
+    edgeEls.forEach((e) => {
+      const show = f === 'all' || (e.dataset.grp === f && !nodeEls[e.dataset.a].classList.contains('dim') && !nodeEls[e.dataset.b].classList.contains('dim'));
+      e.classList.toggle('dim', !show);
+    });
+  };
+  $$('#map-filters button').forEach((b) => b.addEventListener('click', () => applyFilter(b.dataset.f)));
+  selectNode('monitor');
+
+  // ---------- 2. Stream Offset Simulator ----------
+  let sTotal = 0, sPending = 0, sLogs = 0, sLast = '—', sNote = '먼저 "정상 배치 추가"를 눌러 새 데이터가 들어왔을 때 스트림 상태를 확인해 보세요.';
+  const renderStream = () => {
+    $('#st-total').textContent = sTotal.toLocaleString('en-US') + ' 건';
+    $('#st-pending').textContent = sPending.toLocaleString('en-US') + ' 건';
+    $('#st-cond').innerHTML = sPending > 0
+      ? '<code>SYSTEM$STREAM_HAS_DATA</code> = <span class="ok">TRUE</span>'
+      : '<code>SYSTEM$STREAM_HAS_DATA</code> = <span class="wa">FALSE</span>';
+    $('#st-last').innerHTML = sLast;
+    $('#st-log-cnt').textContent = `MLOPS_INGEST_LOG 기록: ${sLogs}건`;
+    $('#st-msg').innerHTML = sNote;
+  };
+  $('#st-add-norm').addEventListener('click', () => {
+    sTotal += 2000; sPending += 2000;
+    sNote = '<b>NORMAL 배치 2,000건</b>이 <code>MLOPS_INCOMING_LOANS</code>에 append되었습니다. 스트림에 새 행이 쌓여 DAG 실행 조건이 TRUE가 됩니다.';
+    renderStream();
+  });
+  $('#st-add-drift').addEventListener('click', () => {
+    sTotal += 5000; sPending += 5000;
+    sNote = '<b>DRIFT 배치 5,000건 (소득 2.5×)</b>이 추가되었습니다. 이제 <code>batch_score()</code>만 돌려도 테이블만 읽으므로 스트림의 5,000건은 그대로 남아 Alert의 <code>EXECUTE TASK</code>를 통과시킵니다.';
+    renderStream();
+  });
+  $('#st-run-dag').addEventListener('click', () => {
+    if (sPending > 0) {
+      const consumed = sPending; sPending = 0; sLogs += 1;
+      sLast = '<span class="ok">SUCCEEDED</span> (6/6 단계 실행)';
+      sNote = `<code>PREPARE_DATA</code>가 스트림의 <b>${consumed.toLocaleString('en-US')}건</b>을 <code>MLOPS_INGEST_LOG</code>에 기록해 오프셋을 전진시켰습니다. 이제 스트림은 0건입니다.`;
+    } else {
+      sLast = '<span class="wa">SKIPPED</span> (그래프 전체 건너뜀)';
+      sNote = '새 데이터가 없어 루트 조건 <code>SYSTEM$STREAM_HAS_DATA</code>가 FALSE입니다. 불필요한 컴퓨트 풀·웨어하우스 비용을 쓰지 않습니다.';
+    }
+    renderStream();
+  });
+  $('#st-reset').addEventListener('click', () => {
+    sTotal = 0; sPending = 0; sLogs = 0; sLast = '—';
+    sNote = '초기화되었습니다. 배치를 추가한 뒤 DAG를 두 번 연속 실행해 SKIPPED 동작을 확인해 보세요.';
+    renderStream();
+  });
+  renderStream();
+
+  // ---------- 4. Branch Decision Simulator ----------
+  const PROD_F1 = 0.8650;
+  const drawBranch = () => {
+    const cand = +$('#br-cand').value / 10000;
+    $('#br-cand-v').textContent = cand.toFixed(4);
+    const promote = cand >= PROD_F1;
+    $('#br-eval-res').innerHTML = promote
+      ? `후보(${cand.toFixed(4)}) ≥ PROD(${PROD_F1.toFixed(4)})<br><b class="ok">→ PROMOTE_MODEL</b>`
+      : `후보(${cand.toFixed(4)}) &lt; PROD(${PROD_F1.toFixed(4)})<br><b class="wa">→ KEEP_CURRENT</b>`;
+    $('#tc-prom').className = 'tcard ' + (promote ? 'run' : 'skip');
+    $('#tc-prom-d').textContent = promote ? '실행: default & PROD 태그를 새 RT_...로 교체' : 'SKIPPED';
+    $('#tc-keep').className = 'tcard ' + (promote ? 'skip' : 'run');
+    $('#tc-keep-d').textContent = promote ? 'SKIPPED' : '실행: 기존 PROD 유지 (후보는 Registry에 보존)';
+    $('#tc-fin-d').textContent = promote ? '항상 실행: 새 승격 모델로 미예측 행 추론' : '항상 실행: 기존 PROD 모델로 미예측 행 추론';
+    $('#br-msg').innerHTML = `<code>MLOPS_EVAL_LOG</code>에는 결과와 무관하게 매 실행마다 1행이 append되며, <b>Finalizer(<code>BATCH_SCORE</code>)</b>는 어느 분기로 끝나든 항상 마지막에 실행됩니다.`;
+  };
+  $('#br-cand').addEventListener('input', drawBranch);
+  drawBranch();
+
+  // ---------- 7. Drift Loop Stepper ----------
+  const LOOP_STEPS = [
+    { no: 'STEP 1', title: '드리프트 주입', cell: '셀 49',
+      objs: ['MLOPS_INCOMING_LOANS (append 5,000건)', 'MLOPS_INCOMING_STREAM (+5,000건 대기)'],
+      desc: '<code>simulate_new_batch(5000, drift=True)</code>가 소득을 2.5배로 올린 5,000건을 추가합니다. <b>이 시점에 Stream 오프셋에 5,000건이 쌓입니다.</b>' },
+    { no: 'STEP 2', title: '배치 추론 반영', cell: '셀 49',
+      objs: ['BATCH_SCORE 직접 호출', 'MLOPS_SCORING_LOG (+5,000건)', 'MLOPS_SCORING_LOG_MONITOR_V (자동 반영)'],
+      desc: '<code>batch_score(session)</code>을 호출해 새로 들어온 5,000건만 현재 PROD 모델로 추론해 <code>MLOPS_SCORING_LOG</code>에 기록합니다. 테이블만 읽으므로 <b>Stream은 아직 소비되지 않습니다.</b>' },
+    { no: 'STEP 3', title: '모니터 1분 집계', cell: '셀 52~53',
+      objs: ['MORTGAGE_LENDING_PROD_MONITOR', 'MLOPS_SCORING_LOG_MONITOR_V vs MLOPS_BASELINE'],
+      desc: '<code>REFRESH_INTERVAL = 1 minute</code> 주기로 모니터가 오늘 구간(1 day)을 다시 집계합니다. <code>INCOME</code> 분포가 크게 이동해 <b>PSI &gt; 0.2</b>로 급등합니다.' },
+    { no: 'STEP 4', title: 'Alert 조건 충족', cell: '셀 46, 55',
+      objs: ['MORTGAGE_DRIFT_ALERT', 'MODEL_MONITOR_DRIFT_METRIC(..., INCOME, PSI)'],
+      desc: '<code>MORTGAGE_DRIFT_ALERT</code>가 60분 스케줄(실습에선 <code>EXECUTE ALERT</code>로 즉시 실행)로 최근 1일 <code>INCOME</code> PSI를 조회해 <code>&gt; 0.2</code> 조건이 참임을 확인합니다.' },
+    { no: 'STEP 5', title: '로그 + DAG 호출', cell: '셀 46, 57',
+      objs: ['MLOPS_DRIFT_ALERT_LOG (+1행)', 'EXECUTE TASK MORTGAGE_RETRAIN_DAG'],
+      desc: '<code>RESULT_SCAN(SNOWFLAKE.ALERT.GET_CONDITION_QUERY_UUID())</code>로 방금 계산된 PSI 값을 재조회해 <code>MLOPS_DRIFT_ALERT_LOG</code>에 남기고, 즉시 <code>MORTGAGE_RETRAIN_DAG</code>를 실행합니다.' },
+    { no: 'STEP 6', title: '자동 재학습 완료', cell: '셀 60~63',
+      objs: ['PREPARE_DATA (스트림 5,000건 소비)', 'Dataset RT_...', '모델 버전 RT_...', 'MLOPS_EVAL_LOG'],
+      desc: 'Stream에 5,000건이 대기 중이었으므로 루트 조건을 통과합니다! 드리프트 데이터가 포함된 새 학습/테스트 셋으로 후보 모델 <code>RT_...</code>을 학습·평가하고, 더 좋으면 PROD로 승격합니다.' },
+  ];
+  const drawLoop = (idx) => {
+    const s = LOOP_STEPS[idx];
+    $$('#loop-steps .step-btn').forEach((b, i) => b.classList.toggle('on', i === idx));
+    $('#loop-detail').innerHTML = `
+      <div class="row" style="margin-bottom:6px"><b>${s.no} · ${s.title}</b> <span class="pill p2">${s.cell}</span></div>
+      <div style="font-size:15px">${s.desc}</div>
+      <div class="cols" style="margin-top:8px">${s.objs.map((o) => `<span class="col key">${o}</span>`).join('')}</div>`;
+  };
+  LOOP_STEPS.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.className = 'step-btn';
+    b.innerHTML = `<b>${s.no}</b><span>${s.title}</span>`;
+    b.addEventListener('click', () => drawLoop(i));
+    $('#loop-steps').appendChild(b);
+  });
+  drawLoop(0);
+
+  // ---------- 8. Searchable Object Inventory ----------
+  const INV = [
+    ['E2E_ML_ROLE', 'Role', '01/02_SETUP', 'Part 1·2 모든 객체 소유 롤 (EXECUTE TASK/ALERT, ALERT_VIEWER)', 'DAG · Monitor · Alert 실행 주체'],
+    ['E2E_ML_WH', 'Warehouse', '01_SETUP', '데이터 준비·평가·배치 추론·모니터·Alert용 웨어하우스', 'PREPARE/EVAL/PROMOTE/SCORE/Monitor/Alert'],
+    ['E2E_ML_CPU_POOL', 'Compute Pool', '02_SETUP', 'ML Job(@remote) 재학습 전용 CPU 풀 (CPU_X64_S, 5분 자동 정지)', 'TRAIN_MODEL 실행'],
+    ['MORTGAGE_LENDING_DEMO_DATA', 'Table', 'Part 1', '원본 주택담보대출 데이터 (라벨·대출 목적 제공)', '→ PREPARE_DATA'],
+    ['MORTGAGE_FEATURE_VIEW (V0)', 'Feature View', 'Part 1', 'Managed Feature View (Dynamic Table 기반)', '→ MORTGAGE_PIPELINE_DATASET_V0'],
+    ['DEMO_MORTGAGE_LENDING_TRAIN_V0', 'Table', 'Part 1', 'Part 1 학습 테이블 (정상 분포 원본)', '→ MLOPS_BASELINE'],
+    ['DEMO_MORTGAGE_LENDING_TEST_V0', 'Table', 'Part 1', 'Part 1 테스트 테이블 (신규 배치 시뮬레이션 샘플 원본)', '→ MLOPS_INCOMING_LOANS'],
+    ['MORTGAGE_LENDING_MLOPS_V0', 'Model', 'Part 1 + Part 2', 'Model Registry 모델. 재학습마다 RT_... 버전 추가, default/PROD 태그 관리', 'TRAIN/PROMOTE → EVAL/SCORE/Monitor'],
+    ['PROD', 'Tag', 'Part 1 / 셀 11', '현재 운영 중인 모델 버전 이름을 기록하는 Snowflake 태그', 'PROMOTE_MODEL 갱신'],
+    ['MLOPS_DAG_STAGE', 'Stage', '셀 11', 'Task Graph(DAG)의 Python 태스크 코드 패키지 저장', 'MORTGAGE_RETRAIN_DAG 배포'],
+    ['MLOPS_JOB_STAGE', 'Stage', '셀 11', '@remote ML Job 페이로드 저장', 'TRAIN_MODEL 실행'],
+    ['MLOPS_INCOMING_LOANS', 'Table', '셀 13', '새로 들어오는 대출 신청 배치 누적(append)', 'TEST_V0 → STREAM / PREPARE / BATCH_SCORE'],
+    ['MLOPS_INCOMING_STREAM', 'Stream', '셀 13', 'MLOPS_INCOMING_LOANS의 APPEND_ONLY 스트림 (새 데이터 감지)', 'INCOMING → DAG 조건 / PREPARE_DATA 소비'],
+    ['MLOPS_INGEST_LOG', 'Table', '셀 11, 17', '실행별 반영 배치(BATCH_ID, NUM_ROWS) 기록 (스트림 소비 목적 겸함)', 'MLOPS_INCOMING_STREAM → append'],
+    ['MORTGAGE_PIPELINE_DATASET_V0', 'Dataset', '셀 17', '실행별 불변 학습 Dataset 버전(RT_YYYYMMDD_HHMMSS)', 'FV + DEMO_DATA → PREPARE_DATA'],
+    ['MLOPS_TRAIN / MLOPS_TEST', 'Table', '셀 17', '매 실행 80/20 분할로 덮어쓰는(overwrite) 작업용 학습/평가 테이블', 'PREPARE_DATA → TRAIN / EVALUATE'],
+    ['MORTGAGE_LENDING_PIPELINE_V0', 'Experiment', '셀 19', '재학습 실행별 하이퍼파라미터·평가 지표 추적', 'TRAIN_MODEL → Snowsight Experiments'],
+    ['MLOPS_EVAL_LOG', 'Table', '셀 11, 20', 'PROD vs 후보 F1 비교 결과 및 승격/유지 결정(DECISION) 이력', 'EVALUATE_MODEL → append'],
+    ['MLOPS_SCORING_LOG', 'Table', '셀 21', 'Finalizer 배치 추론 결과 + 메타데이터(BATCH_ID, MODEL_VERSION, SCORED_AT)', 'BATCH_SCORE → MONITOR_V'],
+    ['MLOPS_SCORING_LOG_MONITOR_V', 'View', '셀 42', '메타데이터 3개 컬럼을 EXCLUDE해 BASELINE과 스키마를 맞춘 뷰', 'SCORING_LOG → PROD_MONITOR (SOURCE)'],
+    ['MLOPS_BASELINE', 'Table', '셀 41', 'Part 1 학습 데이터 + 현재 PROD 예측으로 만든 고정 드리프트 기준선', 'TRAIN_V0 + PROD → PROD_MONITOR (BASELINE)'],
+    ['MORTGAGE_RETRAIN_DAG', 'Task Graph', '셀 23~24', '매일 09:00 KST (또는 Alert 호출) 6단계 자동 재학습·배치 추론 DAG', 'STREAM 조건 → 6개 태스크'],
+    ['MORTGAGE_LENDING_PROD_MONITOR', 'Model Monitor', '셀 42', '1분 갱신·1일 집계로 운영 추론 로그의 피처/예측 드리프트(PSI) 계산', 'MONITOR_V vs BASELINE → DRIFT_ALERT'],
+    ['MORTGAGE_DRIFT_ALERT', 'Alert', '셀 46', '60분 주기로 INCOME PSI > 0.2 감지 시 로그 기록 + EXECUTE TASK', 'PROD_MONITOR → ALERT_LOG + DAG'],
+    ['MLOPS_DRIFT_ALERT_LOG', 'Table', '셀 11, 46', '드리프트 알림 발동 시각·PSI 값·실행 액션 기록', 'MORTGAGE_DRIFT_ALERT → append'],
+  ];
+
+  const catGroups = ['전체', 'Table', 'View', 'Stream', 'ML 객체', 'Task·Alert', '인프라'];
+  const toCat = (t) => (['Model', 'Feature View', 'Dataset', 'Experiment', 'Model Monitor'].includes(t) ? 'ML 객체'
+    : ['Task Graph', 'Alert'].includes(t) ? 'Task·Alert'
+    : ['Role', 'Warehouse', 'Compute Pool', 'Stage', 'Tag'].includes(t) ? '인프라' : t);
+
+  let activeCat = '전체';
+  const renderInv = () => {
+    const q = $('#inv-q').value.trim().toLowerCase();
+    const tbody = $('#inv-t');
+    tbody.innerHTML = '<tr><th>객체명</th><th>유형</th><th>출처</th><th>역할</th><th>주요 연결 (읽기 → 쓰기)</th></tr>' +
+      INV.filter(([name, type, src, role, rel]) => {
+        const catOk = activeCat === '전체' || toCat(type) === activeCat;
+        const qOk = !q || [name, type, src, role, rel].join(' ').toLowerCase().includes(q);
+        return catOk && qOk;
+      }).map(([name, type, src, role, rel]) => {
+        const pillCls = src.startsWith('Part 1') && !src.includes('Part 2') ? 'p1'
+          : toCat(type) === 'ML 객체' ? 'ml'
+          : type === 'Alert' || type === 'Model Monitor' ? 'mon' : 'p2';
+        return `<tr><td><code>${name}</code></td><td><span class="pill ${pillCls}">${type}</span></td><td>${src}</td><td>${role}</td><td><span style="color:var(--muted)">${rel}</span></td></tr>`;
+      }).join('');
+  };
+  catGroups.forEach((c) => {
+    const b = document.createElement('button');
+    b.textContent = c;
+    b.className = c === '전체' ? 'on' : 'sec';
+    b.addEventListener('click', () => {
+      activeCat = c;
+      $$('#inv-cats button').forEach((x) => { x.className = x.textContent === c ? 'on' : 'sec'; });
+      renderInv();
+    });
+    $('#inv-cats').appendChild(b);
+  });
+  $('#inv-q').addEventListener('input', renderInv);
+  renderInv();
+})();
+</script>
+</body>
+</html>
