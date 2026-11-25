@@ -7,13 +7,13 @@
   <title>Part 1 랩 개요 · End-to-End ML 워크플로</title>
   <script type="application/json" id="snowflake-report-metadata">
   {
-    "generated": "2026-11-06",
+    "generated": "2026-11-25",
     "intent": "Part 1 lab overview motion graphic: ML workflow flow and execution environments",
-    "dataSources": [{ "type": "file", "path": "partner_lab/01_LAB_OVERVIEW.md", "section": "1. 한 장 요약, 3. 어디서 실행되나요?, 4. 단계별 흐름" }],
+    "dataSources": [{ "type": "file", "path": "partner_lab/01_E2E_ML_WORKFLOW.ipynb" }, { "type": "file", "path": "partner_lab/backup/01_LAB_OVERVIEW.md", "section": "1. 한 장 요약, 3. 어디서 실행되나요?, 4. 단계별 흐름" }],
     "sections": [
       { "id": "stage", "title": "End-to-End ML 워크플로",
-        "dataSources": [{ "type": "file", "path": "partner_lab/01_LAB_OVERVIEW.md" }],
-        "producerNotes": "Scene A = flow cards (steps 0-10), scene B = execution environments (steps 11-15), scene C = Container Runtime layers + Runtime 3.0 (steps 16-21), step 22 = summary. Runtime 3.0 facts from docs.snowflake.com/en/developer-guide/container-runtime/release-notes (2026-10-27). Captions live in STEPS_DEFAULT / #steps-data. Edit the source md first, then mirror changes here." }
+        "dataSources": [{ "type": "file", "path": "partner_lab/01_E2E_ML_WORKFLOW.ipynb" }],
+        "producerNotes": "Optional step field c = 1-based notebook cell range in 01_E2E_ML_WORKFLOW.ipynb (commit 2fb48d5, 182 cells), shown as a badge next to the step name. Step 1 = source table prep (01_SETUP.sql LOAD_MORTGAGE_DEMO_DATA strip above the cards). Scene A = source strip + flow cards (steps 0-11), scene B = execution environments (steps 12-16), scene C = Container Runtime layers + Runtime 3.0 (steps 17-22), step 23 = summary. Runtime 3.0 facts from docs.snowflake.com/en/developer-guide/container-runtime/release-notes (2026-10-27). Captions live in STEPS_DEFAULT / #steps-data. Edit the source md first, then mirror changes here." }
     ]
   }
   </script>
@@ -78,6 +78,19 @@
     #c4 { grid-column: 4; grid-row: 1; } #c5 { grid-column: 5; grid-row: 1; } #c6 { grid-column: 5; grid-row: 2; }
     #c7 { grid-column: 4; grid-row: 2; } #c8 { grid-column: 3; grid-row: 2; } #c9 { grid-column: 2; grid-row: 2; }
     #c10 { grid-column: 1; grid-row: 2; }
+    .src {
+      margin-bottom: clamp(14px, calc(2.2 * var(--vw, 1vw)), 26px);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: clamp(6px, calc(1 * var(--vw, 1vw)), 12px);
+      border: 1.5px solid var(--line); border-radius: 12px; padding: 10px 14px; background: var(--panel); position: relative; z-index: 1;
+      opacity: 0.28; transition: opacity var(--t) ease, border-color var(--t) ease, box-shadow var(--t) ease;
+    }
+    .src.show { opacity: 1; }
+    .src.active { border-color: var(--accent); box-shadow: 0 6px 22px light-dark(rgba(41,181,232,0.22), rgba(41,181,232,0.18)); }
+    .src .lt { font-weight: 750; color: light-dark(var(--sf-mid), var(--sf-sky)); font-size: clamp(14px, calc(1.6 * var(--vw, 1vw)), 18px); white-space: nowrap; }
+    .src .chip { font-size: clamp(12.5px, calc(1.3 * var(--vw, 1vw)), 15px); background: var(--soft); border: 1px solid var(--line); border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+    .src .chip.tbl { font-weight: 700; border-color: var(--accent); }
+    .src .ar { color: var(--muted); }
+    .src .lt { margin-left: auto; }
     .lineage {
       margin-top: clamp(16px, calc(2.4 * var(--vw, 1vw)), 28px);
       display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: clamp(6px, calc(1 * var(--vw, 1vw)), 12px);
@@ -172,6 +185,8 @@
       padding: 12px 16px; font-size: clamp(15px, calc(1.8 * var(--vw, 1vw)), 20px); line-height: 1.5;
     }
     .caption .k { font-weight: 750; color: light-dark(var(--sf-mid), var(--sf-sky)); margin-right: 8px; }
+    .caption .cells { display: inline-block; font-size: .72em; font-weight: 600; line-height: 1.5; padding: 0 8px; margin-right: 8px; vertical-align: .12em;
+      border-radius: 999px; white-space: nowrap; color: light-dark(var(--sf-mid), var(--sf-sky)); border: 1px solid light-dark(#b9dff2, #2c5872); }
     .caption.fade { animation: fadeIn 450ms ease; }
     @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
 
@@ -245,6 +260,12 @@
 
       <!-- Scene A: flow -->
       <div class="scene" id="sceneA">
+        <div class="src" id="src">
+          <span class="chip tbl" id="srcTbl">MORTGAGE_LENDING_DEMO_DATA · 약 37만 행</span><span class="ar">←</span>
+          <span class="chip mono">CALL LOAD_MORTGAGE_DEMO_DATA()</span><span class="ar">←</span>
+          <span class="chip">GitHub 공개 CSV (zip)</span>
+          <span class="lt">⓪ 준비 · 01_SETUP.sql</span>
+        </div>
         <div class="flow">
           <div class="card" id="c1"><div class="no">①</div><div class="nm">데이터</div><div class="ft">Snowpark DataFrame</div><span class="badge">웨어하우스</span></div>
           <div class="card" id="c2"><div class="no">②</div><div class="nm">Feature Store</div><div class="ft">Entity · Feature View</div><span class="badge">웨어하우스</span></div>
@@ -370,35 +391,36 @@
   <script>
   (function () {
     const STEPS_DEFAULT = [
-      { k: '시작', t: '대출 신청 정보를 보고 <b>긍정 응답(MORTGAGERESPONSE = 1)</b>을 예측합니다. 데이터가 Snowflake 밖으로 나가지 않고 피처부터 모니터링까지 한 플랫폼에서 이어집니다.' },
-      { k: '① 데이터', t: '원본 테이블(약 37만 건)을 <b>Snowpark DataFrame</b>으로 읽습니다. Python 코드가 SQL로 바뀌어 웨어하우스에서 실행되므로 데이터를 노트북으로 가져오지 않습니다.' },
-      { k: '② Feature Store', t: '<b>Entity</b>(LOAN_ID)와 <b>Feature View</b>로 피처 계산 로직을 등록합니다. Managed Feature View는 Dynamic Table로 자동 갱신됩니다.' },
-      { k: '③ Dataset', t: '<b>generate_dataset()</b>이 신청 시점 이전의 피처만 붙이는 point-in-time 조인으로 <b>버전이 있는 학습 데이터</b>를 만듭니다.' },
-      { k: '④ 학습', t: '오픈소스 <b>XGBoost</b>를 노트북의 Container Runtime에서 그대로 학습합니다. Snowflake 전용 문법이 아닙니다.' },
-      { k: '⑤ Model Registry', t: '<b>log_model()</b>로 모델 · 의존성 · 시그니처 · 지표를 함께 저장하면 <b>버전</b>이 생깁니다. 태그(DEV/PROD)와 default 버전으로 운영 모델을 표시합니다.' },
-      { k: '⑥ 추론', t: '등록된 모델은 <b>mv.run()</b>이나 SQL <b>MODEL(…)!PREDICT</b>로 바로 추론합니다. 테스트 점수가 학습 점수보다 크게 낮아 <b>과적합</b>을 발견합니다.' },
-      { k: '⑦ HPO · Experiments', t: '<b>Tuner</b>가 하이퍼파라미터 조합을 병렬로 시도합니다. 더 나은 모델을 새 버전으로 등록하고 <b>Experiments</b>로 비교한 뒤 <b>PROD로 승격</b>합니다.' },
-      { k: '⑧ 설명 가능성', t: '내장 <b>Explainability</b>로 각 피처가 예측에 얼마나 기여했는지(Shapley 값)를 계산합니다.' },
-      { k: '⑨ 모니터링', t: '<b>Model Monitor</b>가 예측 테이블과 학습 데이터를 비교해 성능 지표와 <b>드리프트</b>를 일 단위로 집계합니다.' },
+      { k: '시작', c: '셀 1~12', t: '대출 신청 정보를 보고 <b>긍정 응답(MORTGAGERESPONSE = 1)</b>을 예측합니다. 데이터가 Snowflake 밖으로 나가지 않고 피처부터 모니터링까지 한 플랫폼에서 이어집니다.' },
+      { k: '⓪ 원본 테이블', c: '01_SETUP.sql · 셀 15', t: '먼저 <b>01_SETUP.sql</b>의 <b>LOAD_MORTGAGE_DEMO_DATA()</b>가 GitHub에 공개된 CSV를 받아 <b>MORTGAGE_LENDING_DEMO_DATA</b> 테이블(약 37만 건)로 적재합니다. 노트북은 셀 15에서 이 테이블을 <b>session.table()</b>로 읽어 시작합니다.' },
+      { k: '① 데이터', c: '셀 13~23', t: '그 테이블을 <b>Snowpark DataFrame</b>으로 다룹니다. Python 코드가 SQL로 바뀌어 웨어하우스에서 실행되므로 데이터를 노트북으로 가져오지 않습니다.' },
+      { k: '② Feature Store', c: '셀 24~37', t: '<b>Entity</b>(LOAN_ID)와 <b>Feature View</b>로 피처 계산 로직을 등록합니다. Managed Feature View는 Dynamic Table로 자동 갱신됩니다.' },
+      { k: '③ Dataset', c: '셀 38~51', t: '<b>generate_dataset()</b>이 신청 시점 이전의 피처만 붙이는 point-in-time 조인으로 <b>버전이 있는 학습 데이터</b>를 만듭니다.' },
+      { k: '④ 학습', c: '셀 52~57', t: '오픈소스 <b>XGBoost</b>를 노트북의 Container Runtime에서 그대로 학습합니다. Snowflake 전용 문법이 아닙니다.' },
+      { k: '⑤ Model Registry', c: '셀 58~72', t: '<b>log_model()</b>로 모델 · 의존성 · 시그니처 · 지표를 함께 저장하면 <b>버전</b>이 생깁니다. 태그(DEV/PROD)와 default 버전으로 운영 모델을 표시합니다.' },
+      { k: '⑥ 추론', c: '셀 73~77 · 121~124', t: '등록된 모델로 <b>mv.run()</b> 추론을 하고, 뒤에서는 SQL <b>MODEL(…)!PREDICT</b>로도 호출합니다. 테스트 점수가 학습 점수보다 크게 낮아 <b>과적합</b>을 발견합니다.' },
+      { k: '⑦ HPO · Experiments', c: '셀 78~99', t: '<b>Tuner</b>가 하이퍼파라미터 조합을 병렬로 시도합니다. 더 나은 모델을 새 버전으로 등록하고 <b>Experiments</b>로 비교한 뒤 <b>PROD로 승격</b>합니다.' },
+      { k: '⑧ 설명 가능성', c: '셀 100~107', t: '내장 <b>Explainability</b>로 각 피처가 예측에 얼마나 기여했는지(Shapley 값)를 계산합니다.' },
+      { k: '⑨ 모니터링', c: '셀 108~134', t: '<b>Model Monitor</b>가 예측 테이블과 학습 데이터를 비교해 성능 지표와 <b>드리프트</b>를 일 단위로 집계합니다.' },
       { k: '리니지', t: '원본 테이블 → Feature View → Dataset → 모델 버전 → 모니터 연결이 <b>자동으로 기록</b>됩니다. 이 과정을 자동으로 반복하는 것이 Part 2입니다.' },
       { k: '실행 환경', t: '같은 노트북 안의 작업도 <b>실행되는 곳이 다릅니다</b>. 노트북 컨테이너, 웨어하우스, SPCS를 차례로 봅니다.' },
       { k: '노트북', t: '노트북 커널은 <b>컴퓨트 풀 노드 위의 Container Runtime</b>에서 동작합니다. Python 코드, XGBoost 학습, HPO가 여기서 실행됩니다.' },
-      { k: '웨어하우스', t: '<b>SQL 셀과 Snowpark 연산</b>은 웨어하우스에서 실행되고 결과만 돌아옵니다. Feature View 갱신, mv.run() 추론, 모니터 집계도 웨어하우스 작업입니다.' },
-      { k: 'SPCS', t: '<b>create_service()</b>가 Registry 모델로 추론 이미지를 빌드해 <b>Image Repository</b>에 저장하고 SPCS 서비스로 띄웁니다. 외부 앱은 REST로 호출합니다.' },
-      { k: '(선택) 분산 학습', t: '노트북에는 <b>Ray 클러스터</b>가 미리 구성되어 있습니다. <b>scale_cluster(4)</b>로 같은 풀의 노드를 늘리면 XGBEstimator가 학습을 여러 GPU 워커에 나눕니다.' },
+      { k: '웨어하우스', c: '셀 112~124', t: '<b>SQL 셀과 Snowpark 연산</b>은 웨어하우스에서 실행되고 결과만 돌아옵니다. Feature View 갱신, mv.run() 추론, 모니터 집계도 웨어하우스 작업입니다.' },
+      { k: 'SPCS', c: '셀 163~181', t: '<b>create_service()</b>가 Registry 모델로 추론 이미지를 빌드해 <b>Image Repository</b>에 저장하고 SPCS 서비스로 띄웁니다. 외부 앱은 REST로 호출합니다.' },
+      { k: '(선택) 분산 학습', c: '셀 136~162', t: '노트북에는 <b>Ray 클러스터</b>가 미리 구성되어 있습니다. <b>scale_cluster(4)</b>로 같은 풀의 노드를 늘리면 XGBEstimator가 학습을 여러 GPU 워커에 나눕니다.' },
       { k: 'Container Runtime', t: '<b>Container Runtime</b>은 컴퓨트 풀 위에서 도는 <b>버전 관리되는 실행 환경</b>입니다. 맨 아래는 CPU 또는 GPU VM 노드의 묶음인 <b>컴퓨트 풀</b>입니다.' },
       { k: 'SPCS + 이미지', t: '<b>SPCS</b>가 노드 위에서 컨테이너를 실행하고, 그 컨테이너가 <b>런타임 이미지</b>(Ubuntu 24.04 · Python 3.12 · Java 17)입니다. 런타임 버전을 고르면 이 이미지가 정해집니다.' },
       { k: 'Snowflake 패키지', t: '<b>Snowpark, Snowpark Connect, Snowflake ML</b>이 기본 설치되어 있습니다. DataConnector, 분산 학습, HPO 같은 Snowflake ML API를 설치 없이 바로 씁니다.' },
       { k: '오픈소스', t: 'XGBoost, LightGBM, scikit-learn, PyTorch, transformers, Ray 등 <b>자주 쓰는 오픈소스</b>가 들어 있습니다. GPU 이미지에는 CUDA와 RAPIDS(cuDF · cuML)가 추가됩니다.' },
-      { k: '내 코드', t: '같은 런타임 위에서 <b>노트북, ML Job, Python 파일, Code Bundle</b>이 실행됩니다. 없는 패키지는 <b>Artifact Repository</b>(Snowflake PyPI)나 <b>EAI</b>로 pip 설치하고, 필요하면 커스텀 이미지를 씁니다.' },
+      { k: '내 코드', c: '셀 4', t: '같은 런타임 위에서 <b>노트북, ML Job, Python 파일, Code Bundle</b>이 실행됩니다. 없는 패키지는 <b>Artifact Repository</b>(Snowflake PyPI)나 <b>EAI</b>로 pip 설치합니다. 이 랩은 셀 4에서 <b>xgboost 3.0.1 · shap 0.48 · scikit-learn 1.5.2</b>로 버전을 고정해, Registry에 등록한 모델과 학습 환경을 맞춥니다.' },
       { k: 'Runtime 3.0', t: '<b>3.0</b>(2026-10-27)이 현재 Latest입니다. snowflake-ml-python <b>2.5</b>, polars 2.0, Iceberg 지원이 들어갔습니다. Latest → Stable(1년) → 지원 종료 → 사용 불가 순서로 수명이 관리됩니다.' },
-      { k: '정리', t: '노트북과 SPCS 서비스는 떠 있는 동안 컴퓨트 풀 비용이 나갑니다. 실습이 끝나면 <b>서비스 삭제, 노드 축소, 노트북 서비스 Suspend</b>를 잊지 마세요.' }
+      { k: '정리', c: '셀 160~162 · 180~181', t: '노트북과 SPCS 서비스는 떠 있는 동안 컴퓨트 풀 비용이 나갑니다. 실습이 끝나면 <b>서비스 삭제, 노드 축소, 노트북 서비스 Suspend</b>를 잊지 마세요.' }
     ];
     const STEPS = (() => { try { const s = JSON.parse(document.getElementById('steps-data').textContent); return s[0] && s[0].k !== '__PLACEHOLDER__' ? s : STEPS_DEFAULT; } catch (e) { return STEPS_DEFAULT; } })();
     const LAST = STEPS.length - 1;
-    const SCENE_OF = [0,0,0,0,0,0,0,0,0,0,0, 1,1,1,1,1, 2,2,2,2,2,2, 2];
+    const SCENE_OF = [0,0,0,0,0,0,0,0,0,0,0,0, 1,1,1,1,1, 2,2,2,2,2,2, 2];
     const SCENES = ['sceneA', 'sceneB', 'sceneC'];
-    const STEP_MS_OF = [4500,4200,4200,4200,4200,4500,4500,4800,4000,4200,4800, 4200,4800,5600,7200,5600, 5000,5200,4800,5200,5600,6400, 6000];
+    const STEP_MS_OF = [4500,5200,4200,4200,4200,4200,4500,4500,4800,4000,4200,4800, 4200,4800,5600,7200,5600, 5000,5200,4800,5200,5600,6400, 6000];
     const LOOP = false;
     const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const $ = (id) => document.getElementById(id);
@@ -449,9 +471,10 @@
     // ---------- static connector lines ----------
     // [from, to, scene, step it appears, optional label]
     const LINKS = [
-      ['c1','c2',0,2], ['c2','c3',0,3], ['c3','c4',0,4], ['c4','c5',0,5], ['c5','c6',0,6],
-      ['c6','c7',0,7], ['c7','c8',0,8], ['c8','c9',0,9], ['c9','c10',0,10],
-      ['nbSql','whSql',1,13], ['reg','img',1,14], ['img','svc',1,14], ['svc','app',1,14]
+      ['srcTbl','c1',0,2],
+      ['c1','c2',0,3], ['c2','c3',0,4], ['c3','c4',0,5], ['c4','c5',0,6], ['c5','c6',0,7],
+      ['c6','c7',0,8], ['c7','c8',0,9], ['c8','c9',0,10], ['c9','c10',0,11],
+      ['nbSql','whSql',1,14], ['reg','img',1,15], ['img','svc',1,15], ['svc','app',1,15]
     ];
     const NS = 'http://www.w3.org/2000/svg';
     function drawLinks(animate) {
@@ -496,42 +519,43 @@
       const tog = (id, cls, on) => $(id).classList.toggle(cls, on);
 
       // Scene A
-      for (let i = 1; i <= 9; i++) { tog('c' + i, 'show', sc === 0 && step >= i); tog('c' + i, 'active', sc === 0 && step === i); }
-      tog('c10', 'show', sc === 0 && step >= 10); tog('c10', 'active', false);
-      tog('lineage', 'show', sc === 0 && step >= 10);
+      tog('src', 'show', sc === 0 && step >= 1); tog('src', 'active', sc === 0 && step === 1);
+      for (let i = 1; i <= 9; i++) { tog('c' + i, 'show', sc === 0 && step >= i + 1); tog('c' + i, 'active', sc === 0 && step === i + 1); }
+      tog('c10', 'show', sc === 0 && step >= 11); tog('c10', 'active', false);
+      tog('lineage', 'show', sc === 0 && step >= 11);
 
       // Scene B
-      tog('zN', 'show', step >= 12); tog('zN', 'active', step === 12 || step === 15);
-      tog('zW', 'show', step >= 13); tog('zW', 'active', step === 13);
-      tog('zS', 'show', step >= 14); tog('zS', 'active', step === 14);
-      ['nbPy', 'nbTrain'].forEach((id) => tog(id, 'lit', step === 12));
-      tog('nbSql', 'lit', step === 13);
-      ['whSql', 'whFv', 'whInf', 'whMon'].forEach((id) => tog(id, 'lit', step === 13));
-      ['reg', 'img', 'svc', 'app'].forEach((id) => tog(id, 'lit', step === 14));
-      ['nW1', 'nW2', 'nW3'].forEach((id) => tog(id, 'on', step === 15));
+      tog('zN', 'show', step >= 13); tog('zN', 'active', step === 13 || step === 16);
+      tog('zW', 'show', step >= 14); tog('zW', 'active', step === 14);
+      tog('zS', 'show', step >= 15); tog('zS', 'active', step === 15);
+      ['nbPy', 'nbTrain'].forEach((id) => tog(id, 'lit', step === 13));
+      tog('nbSql', 'lit', step === 14);
+      ['whSql', 'whFv', 'whInf', 'whMon'].forEach((id) => tog(id, 'lit', step === 14));
+      ['reg', 'img', 'svc', 'app'].forEach((id) => tog(id, 'lit', step === 15));
+      ['nW1', 'nW2', 'nW3'].forEach((id) => tog(id, 'on', step === 16));
       // Scene C: layers build bottom-up (L1 first)
       ['L1', 'L2', 'L3', 'L4', 'L5', 'L6'].forEach((id, i) => {
-        const at = i === 0 ? 16 : i === 1 || i === 2 ? 17 : i + 15;
+        const at = i === 0 ? 17 : i === 1 || i === 2 ? 18 : i + 16;
         tog(id, 'show', step >= at);
         tog(id, 'active', step === at);
       });
-      tog('r3', 'show', step >= 21); tog('r3', 'active', step === 21);
+      tog('r3', 'show', step >= 22); tog('r3', 'active', step === 22);
       summary.classList.toggle('show', step >= LAST);
       caption.classList.toggle('gone', step >= LAST);
 
       if (!animate) return;
-      if (step === 13) {
+      if (step === 14) {
         const cycle = () => packet($('nbSql'), $('whSql'), 'SQL · Snowpark', '', 1300, () => packet($('whSql'), $('nbSql'), '결과', 'dark', 1100));
         later(cycle, 500); every(cycle, 2900);
       }
-      if (step === 14) {
+      if (step === 15) {
         later(() => packet($('reg'), $('img'), '이미지 빌드', '', 1300,
           () => packet($('img'), $('svc'), '배포', 'dark', 1100, () => {
             const call = () => packet($('app'), $('svc'), 'POST /predict', '', 1100, () => packet($('svc'), $('app'), '예측', 'dark', 1000));
             call(); every(call, 2600);
           })), 500);
       }
-      if (step === 15) {
+      if (step === 16) {
         later(() => ['nW1', 'nW2', 'nW3'].forEach((id, i) => later(() => packet($('nHead'), $(id), '작업', '', 900), i * 220)), 400);
       }
     }
@@ -541,7 +565,7 @@
       applyStep(step, animate);
       setTimeout(() => drawLinks(animate), 0);
       const s = STEPS[step];
-      caption.innerHTML = '<span class="k">' + s.k + '</span><span class="t">' + s.t + '</span>';
+      caption.innerHTML = '<span class="k">' + s.k + '</span>' + (s.c ? '<span class="cells">' + s.c + '</span>' : '') + '<span class="t">' + s.t + '</span>';
       if (editing) caption.querySelectorAll('.k, .t').forEach((el) => el.setAttribute('contenteditable', 'true'));
       caption.classList.remove('fade'); void caption.offsetWidth; caption.classList.add('fade');
       Array.from(dotsEl.children).forEach((d, i) => d.classList.toggle('on', i <= step));
