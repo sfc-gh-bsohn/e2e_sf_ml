@@ -2,3 +2,7 @@ backup/
 session/
 .DS_Store
 .ipynb_checkpoints/
+test.sql
+code_bundles/
+06_MLOPS*
+05_FEATURE*
