@@ -293,7 +293,7 @@
         <div class="zones">
           <div class="zone" id="zN">
             <div class="zh">노트북 · Container Runtime</div>
-            <div class="zs">컴퓨트 풀 E2E_ML_GPU_POOL 노드 위에서 실행</div>
+            <div class="zs">SYSTEM_COMPUTE_POOL_CPU (CPU_X64_S) 노드 위에서 실행</div>
             <div class="item" id="nbPy">Python 셀 · 피처 로직 정의</div>
             <div class="item" id="nbTrain">XGBoost 학습 · HPO (Tuner)</div>
             <div class="item" id="nbSql">SQL 셀 · Snowpark 연산 ▶</div>
@@ -317,7 +317,7 @@
           </div>
           <div class="zone" id="zS">
             <div class="zh">SPCS · 모델 서빙</div>
-            <div class="zs">Snowpark Container Services · 서비스가 떠 있는 동안 과금</div>
+            <div class="zs">E2E_ML_GPU_POOL · 서비스가 떠 있는 동안 과금</div>
             <div class="item big" id="img">Image Repository · 추론 이미지</div>
             <div class="item big" id="svc">추론 서비스 · RUNNING</div>
             <div class="item big" id="app">외부 앱 · <span class="mono">POST /predict</span></div>
@@ -341,7 +341,7 @@
             <div class="layer" id="L2"><div class="lh">SPCS<small>컨테이너 플랫폼</small></div>
               <div class="chips"><span class="chip2">컨테이너 실행 · 스케줄링</span><span class="chip2">Snowflake 거버넌스 · 롤 권한</span></div></div>
             <div class="layer pool" id="L1"><div class="lh">컴퓨트 풀<small>CPU · GPU VM 노드</small></div>
-              <div class="chips"><span class="chip2">E2E_ML_GPU_POOL</span><span class="chip2">노트북 1개 = 노드 1개</span><span class="chip2">MIN/MAX_NODES · 자동 중지</span></div></div>
+              <div class="chips"><span class="chip2">SYSTEM_COMPUTE_POOL_CPU · E2E_ML_GPU_POOL</span><span class="chip2">노트북 1개 = 노드 1개</span><span class="chip2">MIN/MAX_NODES · 자동 중지</span></div></div>
           </div>
           <div class="r3" id="r3">
             <div class="rh"><b>Runtime 3.0</b><span>2026-10-27 · Latest</span></div>

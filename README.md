@@ -49,7 +49,7 @@ Feature Store → 학습/HPO      Stream → Task Graph(DAG)       Snowflake CoC
 - **Snowflake 계정**: GPU 컴퓨트 풀을 지원하는 리전의 Non-trial 계정
 - **권한**: 초기 셋업(`01_SETUP.sql`, `02_SETUP.sql`) 실행을 위한 `ACCOUNTADMIN` 롤
 - **실행 환경**: Snowsight **Notebooks in Workspaces** (Container Runtime)
-  - 노트북 설정에서 `01_SETUP.sql`이 생성한 External Access Integration(`E2E_ML_EXTERNAL_ACCESS`) 및 컴퓨트 풀(`E2E_ML_GPU_POOL`)을 연결해 실행합니다.
+  - 노트북 설정에서 `SYSTEM_COMPUTE_POOL_CPU`(`CPU_X64_S`)와 `01_SETUP.sql`이 생성한 External Access Integration(`E2E_ML_EXTERNAL_ACCESS`)을 연결해 실행합니다. (`E2E_ML_GPU_POOL`은 SPCS 모델 서빙에 사용)
 - **소유권 통일**: Part 1과 Part 2 노트북 모두 상단에서 `LAB_ROLE = "E2E_ML_ROLE"`로 전환해 실행합니다. 같은 롤이 모델·Feature View·DAG·Monitor·Alert를 소유해야 Alert의 `EXECUTE TASK`가 권한 오류 없이 동작합니다.
 
 ---
