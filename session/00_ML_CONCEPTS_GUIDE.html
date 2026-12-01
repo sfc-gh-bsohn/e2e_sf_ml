@@ -222,7 +222,7 @@
 <section id="s-ohe">
   <h2><span class="no">4</span>전처리 · 원-핫 인코딩 · 결측치</h2>
   <span class="where">셀 44~51 · <code>OneHotEncoder</code>, <code>fillna(0)</code></span>
-  <div class="one">모델은 숫자만 이해한다. 글자 범주는 <b>0/1 컬럼 여러 개</b>로 펼치고(원-핫), 빈 값은 채운다.</div>
+  <div class="one">ML 모델의 내부 계산은 <b>숫자</b>로 이루어집니다. 이 랩에서는 글자 범주를 <b>0/1 컬럼 여러 개</b>로 펼치고(원-핫), 빈 값을 0으로 채워 모델에 넣습니다.</div>
   <div class="widget" id="w-ohe">
     <div class="wt">직접 보기 · <code>LOAN_PURPOSE_NAME</code> 값을 골라 보세요</div>
     <div class="row" id="ohe-btns"></div>
@@ -231,7 +231,7 @@
   </div>
   <div class="grid2">
     <div class="box"><h4>Snowflake ML 전처리기</h4><code>snowflake.ml.modeling.preprocessing.OneHotEncoder</code>는 scikit-learn과 같은 사용법이지만 <b>웨어하우스에서 실행</b>됩니다. 데이터가 커도 노트북 메모리를 쓰지 않습니다.</div>
-    <div class="box"><h4>결측치(NULL) 처리</h4>소득이 비어 있으면 소득으로 계산한 피처도 비게 됩니다. 노트북은 0으로 채웁니다. 실무에서는 평균·중앙값으로 채우거나 "비어 있음" 플래그를 따로 만들기도 합니다.</div>
+    <div class="box"><h4>결측치(NULL) · 범주형 처리 참고</h4>소득이 비어 있으면 소득으로 계산한 피처도 비게 됩니다. 노트북은 0으로 채우지만, 실무에서는 평균·중앙값으로 채우거나 "비어 있음" 플래그를 따로 만들기도 합니다. 참고로 XGBoost·LightGBM·CatBoost 같은 최신 트리 모델은 <code>NaN</code>을 그대로 받거나(<code>fillna</code> 생략 가능), 옵션(<code>enable_categorical=True</code> 등)으로 범주형 컬럼을 직접 처리할 수도 있습니다.</div>
   </div>
 
   <h3 id="s-prep-more" style="margin-top:22px">더 알아보기 · Snowflake ML이 제공하는 다른 전처리기</h3>
