@@ -34,11 +34,6 @@ Feature Store → 학습/HPO      Stream → Task Graph(DAG)       Snowflake CoC
 ├── 02_MLOPS_PIPELINE.ipynb              # Part 2: MLOps 지속적 학습 파이프라인 노트북
 ├── 03_AGENTIC_ML_WITH_COCO.md           # Part 3: CoCo 기반 Agentic ML 프롬프트 가이드
 ├── 04_ML_FUNCTIONS_SQL.ipynb            # Part 4: SQL ML Functions 실습 노트북
-├── session/                             # 발표·사전 학습용 인터랙티브 HTML 가이드
-│   ├── 00_ML_CONCEPTS_GUIDE.html        # ML 기본 개념 가이드 (비전공·입문 엔지니어용, 인터랙티브 위젯 포함)
-│   ├── 01_LAB_OVERVIEW.html             # Part 1 흐름 · 실행 환경 요약 모션 슬라이드
-│   ├── 02_LAB_OVERVIEW.html             # Part 2 DAG · Alert 루프 요약 모션 슬라이드
-│   └── 02_MLOPS_LINEAGE_GUIDE.html      # Part 2 객체 · 리니지 상세 가이드 (인터랙티브 리니지 맵 & 시뮬레이터)
 └── images/                              # 노트북 내 Snowsight 콘솔 캡처 이미지
 ```
 
@@ -65,21 +60,10 @@ Feature Store → 학습/HPO      Stream → Task Graph(DAG)       Snowflake CoC
 1. Part 1 완료 후, Snowsight SQL 워크시트에서 **`02_SETUP.sql`**을 `ACCOUNTADMIN`으로 전체 실행합니다.
    - 추가 설정: `E2E_ML_ROLE`에 `EXECUTE TASK`, `EXECUTE ALERT`, `SNOWFLAKE.ALERT_VIEWER` 부여 및 ML Job 전용 `E2E_ML_CPU_POOL`(`CPU_X64_S`) 생성
 2. **`02_MLOPS_PIPELINE.ipynb`**을 실행해 스트림 기반 재학습 DAG, 운영 Model Monitor, 드리프트 Alert 자동 재학습 루프를 확인합니다.
-3. 코드 내 객체 관계가 헷갈릴 때는 `session/02_MLOPS_LINEAGE_GUIDE.html`을 브라우저로 열어 함께 참고하세요.
 
 ### 3. Part 3 & Part 4 실행
 - **Part 3**: `03_AGENTIC_ML_WITH_COCO.md`의 단계별 프롬프트를 Snowflake CoCo에 입력하며 `E2E_ML_DB.COCO_LAB` 스키마에서 Agentic ML을 실습합니다.
 - **Part 4**: `04_ML_FUNCTIONS_SQL.ipynb`을 실행해 `E2E_ML_DB.ML_FUNCTIONS` 스키마에서 SQL 기반 ML Functions 4종을 실습합니다(`01_SETUP.sql`의 `MORTGAGE_LENDING_DEMO_DATA` 사용).
-
----
-
-## 세션 보조 자료 (`session/`)
-
-로컬 브라우저에서 HTML 파일을 바로 열어 사용할 수 있습니다(외부 네트워크 의존성 없음).
-
-- **`00_ML_CONCEPTS_GUIDE.html`**: 피처·라벨, Point-in-time 조인, 전처리, 혼동 행렬·F1, 과적합, HPO, SHAP, PSI 드리프트/Skew 등 ML 기본 개념을 인터랙티브 위젯으로 설명합니다. (`←`/`→` 섹션 이동, `T` 목차 토글)
-- **`01_LAB_OVERVIEW.html` / `02_LAB_OVERVIEW.html`**: Part 1·Part 2 전체 흐름과 실행 환경을 단계별 모션 슬라이드로 요약합니다. (`F` 전체화면, `H` 컨트롤 숨김)
-- **`02_MLOPS_LINEAGE_GUIDE.html`**: Part 2에서 생성되는 25개 객체(테이블·뷰·스트림·스테이지·DAG·모델 버전·모니터·Alert)의 리니지와 Stream 오프셋·분기 승격·드리프트 루프를 시각화합니다.
 
 ---
 
